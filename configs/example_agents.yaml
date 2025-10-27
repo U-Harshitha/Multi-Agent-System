@@ -1,0 +1,13 @@
+agents:
+  - name: "Alice"
+    role: "Proponent"
+    bias: "Optimistic"
+    llm: "openai"
+  - name: "Bob"
+    role: "Opponent"
+    bias: "Skeptical"
+    llm: "ollama"
+  - name: "Charlie"
+    role: "Neutral Analyst"
+    bias: "Balanced"
+    llm: "lmstudio"
