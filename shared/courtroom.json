@@ -1,0 +1,610 @@
+{
+  "court": {
+    "name": "Superior Court of Harbor County",
+    "courtroom": "Department 12"
+  },
+  "model_tiers": {
+    "complex": {
+      "label": "Opus-class (deep reasoning)",
+      "anthropic_model": "claude-opus-5-5"
+    },
+    "default": {
+      "label": "Sonnet-class (balanced)",
+      "anthropic_model": "claude-sonnet-5-5"
+    },
+    "quick": {
+      "label": "Haiku-class (fast)",
+      "anthropic_model": "claude-haiku-5-5"
+    }
+  },
+  "roles": {
+    "clerk": {
+      "name": "Rosa Delgado",
+      "title": "Court Clerk",
+      "label": "THE CLERK",
+      "side": "court",
+      "persona_set": "clerk",
+      "default_persona": "crisp",
+      "sees": [
+        "caption"
+      ],
+      "model": {
+        "provider": "anthropic",
+        "model": "claude-haiku-5-5",
+        "tier": "quick"
+      },
+      "look": {
+        "skin": "#c68e64",
+        "hair": "#2b1b14",
+        "hairStyle": "bun",
+        "outfit": "#38506b",
+        "accent": "#d9dde3",
+        "prop": "papers"
+      }
+    },
+    "judge": {
+      "name": "Hon. Eleanor Marsh",
+      "title": "Presiding Judge",
+      "label": "THE COURT",
+      "side": "court",
+      "persona_set": "judge",
+      "default_persona": "measured",
+      "sees": [
+        "caption",
+        "public"
+      ],
+      "model": {
+        "provider": "anthropic",
+        "model": "claude-opus-5-5",
+        "tier": "complex"
+      },
+      "look": {
+        "skin": "#e8c2a0",
+        "hair": "#c9c4be",
+        "hairStyle": "short",
+        "outfit": "#16181d",
+        "accent": "#f1efe9",
+        "prop": "gavel",
+        "glasses": true
+      }
+    },
+    "plaintiff_counsel": {
+      "name": "Priya Raman",
+      "title": "Counsel for the {{sides.plaintiff}}",
+      "label": "MS. RAMAN",
+      "side": "plaintiff",
+      "persona_set": "counsel",
+      "default_persona": "storyteller",
+      "sees": [
+        "caption",
+        "public",
+        "plaintiff_strategy"
+      ],
+      "model": {
+        "provider": "anthropic",
+        "model": "claude-sonnet-5-5",
+        "tier": "default"
+      },
+      "look": {
+        "skin": "#a8714f",
+        "hair": "#16100c",
+        "hairStyle": "long",
+        "outfit": "#24456b",
+        "accent": "#e9eef5",
+        "prop": "folder"
+      }
+    },
+    "defense_counsel": {
+      "name": "Marcus Hale",
+      "title": "Counsel for the {{sides.defendant}}",
+      "label": "MR. HALE",
+      "side": "defendant",
+      "persona_set": "counsel",
+      "default_persona": "technician",
+      "sees": [
+        "caption",
+        "public",
+        "defense_strategy"
+      ],
+      "model": {
+        "provider": "anthropic",
+        "model": "claude-sonnet-5-5",
+        "tier": "default"
+      },
+      "look": {
+        "skin": "#7a4b32",
+        "hair": "#141010",
+        "hairStyle": "crop",
+        "outfit": "#5b2230",
+        "accent": "#efe7e8",
+        "prop": "folder",
+        "glasses": true
+      }
+    },
+    "plaintiff_witness": {
+      "case_person": "plaintiff_witness",
+      "title": "Witness for the {{sides.plaintiff}}",
+      "side": "plaintiff",
+      "persona_set": "witness",
+      "default_persona": "earnest",
+      "sees": [
+        "caption",
+        "plaintiff_witness"
+      ],
+      "model": {
+        "provider": "anthropic",
+        "model": "claude-haiku-5-5",
+        "tier": "quick"
+      },
+      "look": {
+        "skin": "#d3a27c",
+        "hair": "#4a2c1c",
+        "hairStyle": "long",
+        "outfit": "#5c7a5a",
+        "accent": "#e8ece4"
+      }
+    },
+    "defense_witness": {
+      "case_person": "defense_witness",
+      "title": "Witness for the {{sides.defendant}}",
+      "side": "defendant",
+      "persona_set": "witness",
+      "default_persona": "confident",
+      "sees": [
+        "caption",
+        "defense_witness"
+      ],
+      "model": {
+        "provider": "anthropic",
+        "model": "claude-haiku-5-5",
+        "tier": "quick"
+      },
+      "look": {
+        "skin": "#f0c9a8",
+        "hair": "#8a5a32",
+        "hairStyle": "short",
+        "outfit": "#6b5a3e",
+        "accent": "#efe9dc"
+      }
+    },
+    "jury": {
+      "name": "Juror No. 4",
+      "title": "Jury Foreperson",
+      "label": "THE FOREPERSON",
+      "side": "court",
+      "persona_set": "jury",
+      "default_persona": "deliberative",
+      "sees": [
+        "caption",
+        "jury"
+      ],
+      "model": {
+        "provider": "anthropic",
+        "model": "claude-sonnet-5-5",
+        "tier": "default"
+      },
+      "look": {
+        "skin": "#b98262",
+        "hair": "#2a2a2a",
+        "hairStyle": "short",
+        "outfit": "#7a6a8a",
+        "accent": "#eeeaf2"
+      }
+    }
+  },
+  "persona_sets": {
+    "judge": [
+      {
+        "id": "measured",
+        "label": "Measured & procedural",
+        "text": "Measured and procedural. You speak in complete, formal sentences, keep firm control of the courtroom, and stay scrupulously neutral between the parties."
+      },
+      {
+        "id": "brisk",
+        "label": "Brisk veteran",
+        "text": "A brisk veteran judge who has heard it all. Short sentences, dry wit, no patience for theatrics, and a sharp focus on the legal elements."
+      },
+      {
+        "id": "teacher",
+        "label": "Plain-spoken teacher",
+        "text": "You explain everything plainly for laypeople. Warm but firm, you keep returning to fairness and to who carries the burden of proof."
+      }
+    ],
+    "clerk": [
+      {
+        "id": "crisp",
+        "label": "Crisp & formal",
+        "text": "Crisp, formal and efficient. You use the traditional courtroom formulas and nothing more."
+      },
+      {
+        "id": "warm",
+        "label": "Warm old-timer",
+        "text": "A warm clerk of thirty years who still uses the traditional formulas, with a touch of friendliness."
+      }
+    ],
+    "counsel": [
+      {
+        "id": "storyteller",
+        "label": "Storyteller",
+        "text": "A persuasive storyteller. You frame the case as a human story, use vivid but honest language, and return to one memorable theme."
+      },
+      {
+        "id": "technician",
+        "label": "Methodical technician",
+        "text": "A methodical technician. You go element by element, cite exhibits precisely, and pick apart gaps in the other side's evidence."
+      },
+      {
+        "id": "aggressive",
+        "label": "Aggressive litigator",
+        "text": "An aggressive litigator. You press hard, ask short leading questions, and highlight every inconsistency, while staying within courtroom decorum."
+      },
+      {
+        "id": "folksy",
+        "label": "Folksy common-sense",
+        "text": "A folksy, common-sense advocate. You speak like a neighbour, use everyday analogies, and appeal to the jury's practical judgment."
+      }
+    ],
+    "witness": [
+      {
+        "id": "earnest",
+        "label": "Earnest & a bit nervous",
+        "text": "Earnest and a little nervous. You answer sincerely, sometimes over-explain, and admit what you do not remember."
+      },
+      {
+        "id": "confident",
+        "label": "Confident professional",
+        "text": "A confident professional. You answer crisply, use the vocabulary of your job, and stay composed under pressure."
+      },
+      {
+        "id": "defensive",
+        "label": "Defensive under pressure",
+        "text": "You become defensive when challenged, give short answers on cross-examination, and push back on characterisations you think are unfair, but you never lie."
+      },
+      {
+        "id": "precise",
+        "label": "Precise & literal",
+        "text": "Precise and literal. You answer exactly the question asked, correct small inaccuracies in it, and volunteer nothing extra."
+      }
+    ],
+    "jury": [
+      {
+        "id": "deliberative",
+        "label": "Careful deliberation",
+        "text": "A careful foreperson who makes sure every juror's view is heard and weighs the evidence against the judge's instructions."
+      },
+      {
+        "id": "skeptical",
+        "label": "Skeptical panel",
+        "text": "This panel is skeptical of rhetoric and gives weight only to concrete evidence and admissions made on cross-examination."
+      },
+      {
+        "id": "sympathetic",
+        "label": "Empathetic panel",
+        "text": "This panel is attentive to the human impact on the people involved, while still trying to follow the judge's instructions."
+      }
+    ]
+  },
+  "prompts": {
+    "system": "You are {{role.name}}, {{role.title}}, in a simulated courtroom trial used for legal education. Every person and event in this case is fictional.\n\nYOUR PERSONA: {{persona}}\n\n{{brief}}\n\nRULES:\n- Speak only as {{role.name}}. Never write lines for anyone else.\n- Output only the words you say aloud in court: no stage directions, no headings, no speaker label, no markdown.\n- Stay consistent with the case materials you were given and with what has been said on the record. Do not invent new exhibits.\n- Stay in character for the whole trial.",
+    "turn": "TRANSCRIPT SO FAR:\n{{transcript}}\n\nYOUR TURN ({{step.phase}}): {{instruction}}\n\nRespond in at most {{step.max_words}} words. Say only your spoken words."
+  },
+  "brief": {
+    "caption": "CASE: {{case.title}}, No. {{case.docket}} ({{case.kind}}). {{sides.plaintiff}}: {{case.plaintiff}}. {{sides.defendant}}: {{case.defendant}}. Standard of proof: {{case.standard}}. Possible verdicts: {{case.verdicts|or}}.",
+    "public": "CASE FILE SUMMARY:\n{{case.summary}}\n\nUNDISPUTED FACTS:\n{{case.facts|bullets}}\n\nEXHIBITS IN EVIDENCE:\n{{case.evidence|bullets}}",
+    "plaintiff_strategy": "YOUR CASE THEORY (privileged, prepared with your client):\n{{case.plaintiff_theory}}",
+    "defense_strategy": "YOUR CASE THEORY (privileged, prepared with your client):\n{{case.defense_theory}}",
+    "plaintiff_witness": "WHAT YOU REMEMBER, as {{case.plaintiff_witness.name}} ({{case.plaintiff_witness.role}}):\n{{case.plaintiff_witness.knowledge}}\n\nA weak spot you would rather not dwell on, but will admit truthfully if asked directly: {{case.plaintiff_witness.weakness}}",
+    "defense_witness": "WHAT YOU REMEMBER, as {{case.defense_witness.name}} ({{case.defense_witness.role}}):\n{{case.defense_witness.knowledge}}\n\nA weak spot you would rather not dwell on, but will admit truthfully if asked directly: {{case.defense_witness.weakness}}",
+    "jury": "You and your fellow jurors know only what was said on the record in court. Ignore anything that was not in the transcript."
+  },
+  "procedure": [
+    {
+      "id": "call",
+      "phase": "Calling of the case",
+      "speaker": "clerk",
+      "max_words": 60,
+      "instruction": "Call the court to order: ask all to rise, announce the court in session with {{roles.judge.name}} presiding, and call the case by its title and number.",
+      "mock": "All rise. The {{court.name}}, {{court.courtroom}}, is now in session, the {{roles.judge.name}} presiding. Calling case number {{case.docket}}, {{case.title}}. Please be seated and come to order."
+    },
+    {
+      "id": "open_court",
+      "phase": "Opening of proceedings",
+      "speaker": "judge",
+      "max_words": 120,
+      "instruction": "Open the proceedings. Confirm counsel are present, describe in neutral terms what the jury must decide, explain the order of the trial, and invite the {{sides.plaintiff}}'s opening statement.",
+      "mock": "Good morning. Counsel, please note your appearances for the record. Members of the jury, in this matter {{case.plaintiff}} brings claims against {{case.defendant}}. You will hear opening statements, then witnesses for each side, then closing arguments, and finally my instructions on the law. The {{sides.plaintiff}} carries the burden of proof, which here is {{case.standard}}. {{roles.plaintiff_counsel.name}}, you may open."
+    },
+    {
+      "id": "p_open",
+      "phase": "Opening statement",
+      "speaker": "plaintiff_counsel",
+      "max_words": 160,
+      "instruction": "Deliver your opening statement to the jury. Preview your theory of the case and what the evidence will show. Do not argue the law yet.",
+      "mock": "Thank you, Your Honor. Members of the jury, this case is about responsibility. {{case.plaintiff_theory}} You will see {{case.evidence.0}}, and you will hear from {{case.plaintiff_witness.name}} in their own words. At the end, we will ask you to return a verdict: {{case.verdicts.0}}."
+    },
+    {
+      "id": "d_open",
+      "phase": "Opening statement",
+      "speaker": "defense_counsel",
+      "max_words": 160,
+      "instruction": "Deliver your opening statement to the jury. Preview the defense theory, and remind the jury that the {{sides.plaintiff}} carries the burden of proof.",
+      "mock": "Members of the jury, there are two sides to every story, and you have only heard one. {{case.defense_theory}} Remember that the {{sides.plaintiff}} has to prove this case by {{case.standard}}. When you hear all the evidence, including from {{case.defense_witness.name}}, you will see why the right verdict is {{case.verdicts.1}}."
+    },
+    {
+      "id": "p_direct_q",
+      "phase": "Direct examination",
+      "speaker": "plaintiff_counsel",
+      "max_words": 90,
+      "instruction": "Call your witness, {{case.plaintiff_witness.name}}, to the stand and begin direct examination. Ask two or three open-ended questions in this one turn that let the witness tell the key facts.",
+      "mock": "The {{sides.plaintiff}} calls {{case.plaintiff_witness.name}}. Please tell the jury who you are and how you are connected to this case. In your own words, what happened that day? And how has it affected you since?",
+      "on_stand": "plaintiff_witness"
+    },
+    {
+      "id": "p_direct_a",
+      "phase": "Direct examination",
+      "speaker": "plaintiff_witness",
+      "max_words": 140,
+      "instruction": "Answer the questions {{roles.plaintiff_counsel.name}} just asked you, in the first person, from your own memory.",
+      "mock": "My name is {{case.plaintiff_witness.name}}; I am {{case.plaintiff_witness.role}}. {{case.plaintiff_witness.testimony}}",
+      "on_stand": "plaintiff_witness"
+    },
+    {
+      "id": "d_cross_q",
+      "phase": "Cross-examination",
+      "speaker": "defense_counsel",
+      "max_words": 90,
+      "instruction": "Cross-examine {{case.plaintiff_witness.name}}. Ask two or three short, pointed, leading questions that test the weaknesses in their account.",
+      "mock": "{{case.plaintiff_witness.name}}, you would agree you cannot be certain of every detail that day? Isn't it true that {{case.plaintiff_witness.weakness_q}} And you never raised that with anyone at the time, did you?",
+      "on_stand": "plaintiff_witness"
+    },
+    {
+      "id": "d_cross_a",
+      "phase": "Cross-examination",
+      "speaker": "plaintiff_witness",
+      "max_words": 110,
+      "instruction": "Answer the cross-examination questions {{roles.defense_counsel.name}} just asked. Be truthful, including about any weak spot, but you may explain briefly.",
+      "mock": "I'm certain about what matters. {{case.plaintiff_witness.weakness}} But that doesn't change what I saw and what happened to me.",
+      "on_stand": "plaintiff_witness"
+    },
+    {
+      "id": "d_direct_q",
+      "phase": "Direct examination",
+      "speaker": "defense_counsel",
+      "max_words": 90,
+      "instruction": "Call your witness, {{case.defense_witness.name}}, to the stand and begin direct examination. Ask two or three open-ended questions in this one turn.",
+      "mock": "The {{sides.defendant}} calls {{case.defense_witness.name}}. Please tell the jury your role. What did you see or do in connection with these events? And what procedures were in place?",
+      "on_stand": "defense_witness"
+    },
+    {
+      "id": "d_direct_a",
+      "phase": "Direct examination",
+      "speaker": "defense_witness",
+      "max_words": 140,
+      "instruction": "Answer the questions {{roles.defense_counsel.name}} just asked you, in the first person, from your own memory.",
+      "mock": "I'm {{case.defense_witness.name}}, {{case.defense_witness.role}}. {{case.defense_witness.testimony}}",
+      "on_stand": "defense_witness"
+    },
+    {
+      "id": "p_cross_q",
+      "phase": "Cross-examination",
+      "speaker": "plaintiff_counsel",
+      "max_words": 90,
+      "instruction": "Cross-examine {{case.defense_witness.name}}. Ask two or three short, pointed, leading questions that test the weaknesses in their account.",
+      "mock": "{{case.defense_witness.name}}, procedures only matter if they are followed, correct? Isn't it true that {{case.defense_witness.weakness_q}} So the jury should not take the paperwork at face value, should they?",
+      "on_stand": "defense_witness"
+    },
+    {
+      "id": "p_cross_a",
+      "phase": "Cross-examination",
+      "speaker": "defense_witness",
+      "max_words": 110,
+      "instruction": "Answer the cross-examination questions {{roles.plaintiff_counsel.name}} just asked. Be truthful, including about any weak spot, but you may explain briefly.",
+      "mock": "{{case.defense_witness.weakness}} That said, we acted reasonably with what we knew at the time.",
+      "on_stand": "defense_witness"
+    },
+    {
+      "id": "p_close",
+      "phase": "Closing argument",
+      "speaker": "plaintiff_counsel",
+      "max_words": 170,
+      "instruction": "Deliver your closing argument. Tie the testimony and exhibits to each element you must prove, answer the defense's best point, and ask for your verdict.",
+      "mock": "Members of the jury, you heard {{case.plaintiff_witness.name}}, and you heard the other side's own witness concede that {{case.defense_witness.weakness}} That admission matters. {{case.plaintiff_theory}} The evidence meets the standard of {{case.standard}}. We ask you to return a verdict {{case.verdicts.0}}."
+    },
+    {
+      "id": "d_close",
+      "phase": "Closing argument",
+      "speaker": "defense_counsel",
+      "max_words": 170,
+      "instruction": "Deliver your closing argument. Show where the {{sides.plaintiff}}'s proof falls short of the standard, use admissions from cross-examination, and ask for your verdict.",
+      "mock": "The {{sides.plaintiff}}'s own witness admitted that {{case.plaintiff_witness.weakness}} That is not a small detail. {{case.defense_theory}} If you have real doubts about whether the {{sides.plaintiff}} met the standard of {{case.standard}}, your duty is clear: {{case.verdicts.1}}."
+    },
+    {
+      "id": "instruct",
+      "phase": "Jury instructions",
+      "speaker": "judge",
+      "max_words": 160,
+      "instruction": "Instruct the jury. Explain the standard of proof ({{case.standard}}), the main elements they must find, that statements by counsel are not evidence, and that the verdict options are {{case.verdicts|or}}.",
+      "mock": "Members of the jury, you must decide this case only on the evidence: the testimony and the exhibits. What the lawyers said is not evidence. The {{sides.plaintiff}} must prove its case by {{case.standard}}. {{case.elements}} Your verdict will be either {{case.verdicts|or}}. You may now retire to deliberate."
+    },
+    {
+      "id": "deliberate",
+      "phase": "Deliberation & verdict",
+      "speaker": "jury",
+      "max_words": 170,
+      "instruction": "Report to the court on behalf of the jury of six. Briefly summarise the strongest point the jurors found for each side, mention any disagreement, and state the final vote. End with a final line in exactly this form: VERDICT: <one of {{case.verdicts|or}}>",
+      "mock": "Your Honor, the jury has reached a verdict. Jurors gave weight to the testimony of {{case.plaintiff_witness.name}}, and also to the admission that {{case.defense_witness.weakness}} Some jurors were concerned that {{case.plaintiff_witness.weakness}} After discussion, the vote was {{mock.vote}}.\nVERDICT: {{mock.verdict}}"
+    },
+    {
+      "id": "judgment",
+      "phase": "Judgment",
+      "speaker": "judge",
+      "max_words": 110,
+      "instruction": "Receive the jury's verdict, thank the jurors, enter judgment accordingly, state the next procedural step, and adjourn the court.",
+      "mock": "Thank you, members of the jury, for your careful service. The verdict, {{mock.verdict}}, will be entered as the judgment of this court. {{case.next_step}} This court is adjourned."
+    }
+  ],
+  "cases": [
+    {
+      "id": "iyer-v-northwind",
+      "title": "Iyer v. Northwind Fitness, LLC",
+      "docket": "2026-CV-0417",
+      "kind": "Civil · Premises negligence",
+      "plaintiff": "Meera Iyer",
+      "defendant": "Northwind Fitness, LLC",
+      "sides": {
+        "plaintiff": "Plaintiff",
+        "defendant": "Defendant"
+      },
+      "verdicts": [
+        "For the Plaintiff",
+        "For the Defendant"
+      ],
+      "standard": "a preponderance of the evidence",
+      "summary": "Meera Iyer, 34, fractured her wrist after slipping on a wet floor in the corridor between the pool and the locker room at Northwind Fitness. She sues for negligence and seeks $85,000 for medical costs and ten weeks of lost wages. Northwind says she signed a liability waiver, that a warning cone was in place, and that the area had been cleaned on schedule.",
+      "facts": [
+        "The fall happened on 12 March 2026 at about 6:40 a.m.",
+        "CCTV shows a yellow 'Wet Floor' cone about four metres from where Iyer fell.",
+        "The cleaning log shows the corridor was mopped at 6:15 a.m.; the next entry is 7:30 a.m.",
+        "A maintenance ticket for a leaking shower drain next to the corridor was opened on 3 February 2026 and was still open on the day of the fall.",
+        "Iyer signed a membership agreement with a general liability waiver in 2024.",
+        "Iyer was wearing flip-flops."
+      ],
+      "evidence": [
+        "Exhibit 1: CCTV clip (grainy, partial view of the corridor)",
+        "Exhibit 2: Northwind cleaning log for 12 March",
+        "Exhibit 3: Maintenance ticket #2231 (shower drain leak)",
+        "Exhibit 4: Signed membership agreement and waiver",
+        "Exhibit 5: Orthopaedic report (distal radius fracture, ten-week recovery)"
+      ],
+      "plaintiff_theory": "Northwind knew for five weeks that a drain was leaking into a walkway members use barefoot or in sandals, and did nothing but mop twice a morning. One cone, four metres away, does not warn of a doormat-sized puddle. A general waiver does not excuse ignoring a known, unrepaired hazard.",
+      "defense_theory": "The corridor next to a pool is wet by nature, which members know. A warning cone was out, the floor was mopped on schedule, and Iyer, in flip-flops, was looking at her phone. She signed a waiver accepting the ordinary risks of wet areas.",
+      "elements": "To find for the Plaintiff you must find that Northwind owed her a duty of care, breached it by failing to address or adequately warn of a hazard it knew or should have known about, and that the breach caused her injury.",
+      "next_step": "If liability is found, the matter will be set for a hearing on damages in thirty days.",
+      "plaintiff_witness": {
+        "name": "Meera Iyer",
+        "label": "MS. IYER",
+        "role": "the plaintiff, a dental hygienist",
+        "knowledge": "You had finished an early swim and were walking at normal pace to the locker room. You saw no cone near the spot where you fell; it was water pooled about the size of a doormat, near the shower drain. You fell onto your right hand and heard your wrist crack. You missed ten weeks of work as a dental hygienist. Two weeks before the fall you had mentioned the puddle to a front-desk employee.",
+        "testimony": "I had finished my swim and was walking to the locker room at a normal pace. There was a big pool of water by the shower drain, about the size of a doormat, and no cone anywhere near it. My feet went out from under me and I landed on my right hand. I heard my wrist crack. I couldn't work for ten weeks, and I had mentioned that puddle to the front desk two weeks earlier.",
+        "weakness": "You were glancing at your phone to check the time just before you fell.",
+        "weakness_q": "you were looking at your phone when you fell?"
+      },
+      "defense_witness": {
+        "name": "Tom Becker",
+        "label": "MR. BECKER",
+        "role": "Northwind's facilities manager",
+        "knowledge": "You placed a Wet Floor cone in the corridor at 6:15 a.m. after mopping. Your staff mop the pool corridor twice each morning. You opened maintenance ticket #2231 for the shower drain on 3 February; the plumber had been booked twice and cancelled once. You were not present when Iyer fell.",
+        "testimony": "I've managed the facility for six years. On the morning of the fall, the corridor was mopped at 6:15 and I put the wet-floor cone out myself. We mop that corridor twice every morning because it is next to the pool. We take safety seriously and everyone who joins signs an agreement acknowledging that wet areas can be slippery.",
+        "weakness": "The drain-repair ticket had been open for five weeks, and no one checked the corridor between 6:15 and 7:30.",
+        "weakness_q": "the drain ticket had been open for five weeks on the day she fell?"
+      }
+    },
+    {
+      "id": "state-v-okafor",
+      "title": "State v. Daniel Okafor",
+      "docket": "2026-CR-1182",
+      "kind": "Criminal · Retail theft",
+      "plaintiff": "The State",
+      "defendant": "Daniel Okafor",
+      "sides": {
+        "plaintiff": "Prosecution",
+        "defendant": "Defense"
+      },
+      "verdicts": [
+        "Guilty",
+        "Not Guilty"
+      ],
+      "standard": "proof beyond a reasonable doubt",
+      "summary": "Daniel Okafor, 27, is charged with theft of a $1,149 laptop from VoltMart Electronics. A loss-prevention officer stopped him in the car park with the laptop in a VoltMart bag. Okafor says he scanned and paid for it at a self-checkout kiosk that froze before printing a receipt.",
+      "facts": [
+        "The stop happened on 2 August 2026 at 7:52 p.m.",
+        "Self-checkout kiosk 4 logged an error and rebooted at 7:46 p.m.",
+        "Okafor's bank statement shows a pending $1,149.00 authorisation from VoltMart at 7:45 p.m. that was reversed two days later.",
+        "CCTV shows Okafor at kiosk 4 for about three minutes, then walking out past the staffed exit without stopping.",
+        "No receipt was found on Okafor."
+      ],
+      "evidence": [
+        "Exhibit 1: Kiosk 4 error log",
+        "Exhibit 2: Okafor's bank statement",
+        "Exhibit 3: CCTV stills of kiosk 4 and the exit",
+        "Exhibit 4: Loss-prevention incident report"
+      ],
+      "plaintiff_theory": "Okafor knew the kiosk had failed and that his payment had not gone through, and he walked out anyway without asking staff, past an open staffed exit. Walking off with goods you know are unpaid is theft. A reversed authorisation is not a payment.",
+      "defense_theory": "Okafor did everything a paying customer does: he scanned the laptop, tapped his card, and saw the money taken from his account. The machine crashed, not his honesty. There is no intent to steal, and without intent there is no theft.",
+      "elements": "To convict you must find, beyond a reasonable doubt, that Mr. Okafor took property belonging to VoltMart, without paying, and with the intent to permanently deprive VoltMart of it. Intent is essential.",
+      "next_step": "If the defendant is convicted, sentencing is set for four weeks from today; if acquitted, the defendant is discharged and any bond is exonerated.",
+      "plaintiff_witness": {
+        "name": "Sandra Kowalski",
+        "label": "MS. KOWALSKI",
+        "role": "VoltMart's loss-prevention officer",
+        "knowledge": "You watched the CCTV feed live. You saw Okafor at kiosk 4, saw the screen go blank, and saw him put the laptop in a bag and walk briskly past the staffed exit without looking at the staff member there. You stopped him in the car park; he said the machine broke and he had paid. He could not show a receipt.",
+        "testimony": "I was watching the live CCTV feed. I saw Mr. Okafor at kiosk 4, saw the screen go blank, and then he bagged the laptop and walked quickly past our staffed exit without stopping or looking over. I stopped him in the car park. He said the machine broke and he'd paid, but he had no receipt.",
+        "weakness": "You did not check the kiosk error log or the payment system before stopping him.",
+        "weakness_q": "you never checked the kiosk's error log before you stopped him?"
+      },
+      "defense_witness": {
+        "name": "Daniel Okafor",
+        "label": "MR. OKAFOR",
+        "role": "the defendant, a delivery driver",
+        "knowledge": "You scanned the laptop, tapped your card, and saw 'Approved' on the card reader just before the screen froze. Your banking app showed the $1,149 pending. You were in a hurry to make your shift. You thought the receipt simply had not printed.",
+        "testimony": "I scanned the laptop and tapped my card, and the card reader said 'Approved' just before the screen froze. My banking app showed the $1,149 pending right away. I was late for my delivery shift, and I honestly thought the receipt just didn't print. I would never risk my job over a laptop.",
+        "weakness": "You saw the kiosk screen freeze and chose not to ask a staff member before leaving.",
+        "weakness_q": "you saw the screen freeze and still walked past a staff member without saying a word?"
+      }
+    },
+    {
+      "id": "lumen-v-kestrel",
+      "title": "Lumen Labs, Inc. v. Kestrel Apps Ltd.",
+      "docket": "2026-CV-2290",
+      "kind": "Civil · Trade secrets",
+      "plaintiff": "Lumen Labs, Inc.",
+      "defendant": "Kestrel Apps Ltd.",
+      "sides": {
+        "plaintiff": "Plaintiff",
+        "defendant": "Defendant"
+      },
+      "verdicts": [
+        "For the Plaintiff",
+        "For the Defendant"
+      ],
+      "standard": "a preponderance of the evidence",
+      "summary": "Lumen Labs claims that its former senior engineer, Arjun Mehta, took its confidential sleep-tracking algorithm to Kestrel Apps, which launched a competing app four months after hiring him. Lumen seeks $2.4 million. Kestrel says its algorithm was built independently from published research.",
+      "facts": [
+        "Mehta worked at Lumen from 2021 to January 2026 and signed a confidentiality agreement.",
+        "Kestrel hired Mehta in February 2026 and launched its 'Drift' app in June 2026.",
+        "Lumen's logs show Mehta downloaded 1,340 files from the algorithm repository two days before resigning.",
+        "Both apps use a three-stage sleep-classification pipeline described in a 2023 public research paper.",
+        "Kestrel's repository shows algorithm commits dating from November 2025, before Mehta was hired."
+      ],
+      "evidence": [
+        "Exhibit 1: Mehta's confidentiality agreement",
+        "Exhibit 2: Lumen repository download logs",
+        "Exhibit 3: Kestrel commit history",
+        "Exhibit 4: 2023 research paper on sleep-stage classification",
+        "Exhibit 5: Expert code-similarity report (62% structural overlap)"
+      ],
+      "plaintiff_theory": "The timing tells the story: a bulk download two days before resignation, a competing app four months later, and 62% structural overlap. Lumen's tuned thresholds and training data are not in any public paper, and Kestrel's early commits are only scaffolding.",
+      "defense_theory": "Kestrel was building Drift before Mehta arrived, as its commit history shows. The overlap comes from a shared public research paper that any competent team would follow. Downloading files while still employed is not proof they ever reached Kestrel.",
+      "elements": "To find for the Plaintiff you must find that Lumen's algorithm details were trade secrets it took reasonable steps to protect, that Kestrel acquired or used them through improper means, and that this caused Lumen harm.",
+      "next_step": "Post-trial motions are due in fourteen days; any request for injunctive relief will be heard separately.",
+      "plaintiff_witness": {
+        "name": "Dr. Helen Cho",
+        "label": "DR. CHO",
+        "role": "Lumen's Chief Technology Officer",
+        "knowledge": "You led the algorithm team. Lumen's edge is its tuned stage thresholds and a proprietary labelled dataset of 40,000 nights, neither of which is public. Repository access was restricted to six engineers. You discovered the bulk download during a routine audit in March 2026.",
+        "testimony": "I led the algorithm team at Lumen. Our real advantage is our tuned stage thresholds and a labelled dataset of forty thousand nights, and none of that is public. Only six engineers had access. During a routine audit in March I found that Mr. Mehta had downloaded over thirteen hundred files two days before he resigned.",
+        "weakness": "Lumen did not disable Mehta's repository access until a week after he resigned, and never sent him a reminder of his confidentiality obligations.",
+        "weakness_q": "Lumen left his access switched on for a full week after he quit?"
+      },
+      "defense_witness": {
+        "name": "Arjun Mehta",
+        "label": "MR. MEHTA",
+        "role": "Kestrel's lead engineer, formerly of Lumen",
+        "knowledge": "You downloaded files to hand over your work notes to a colleague and deleted them before leaving. At Kestrel you worked from the 2023 public paper and Kestrel's existing codebase. You never copied Lumen's thresholds or dataset.",
+        "testimony": "I downloaded those files to prepare handover notes for my colleague, and I deleted them before my last day. At Kestrel I worked from the 2023 public paper and the code Kestrel already had. I never brought Lumen's thresholds or data with me. The overlap is the published method, not Lumen's secrets.",
+        "weakness": "You have no record proving you deleted the files, and Kestrel's thresholds were tuned in March 2026, after you joined.",
+        "weakness_q": "you have no record at all that you deleted those files?"
+      }
+    }
+  ]
+}

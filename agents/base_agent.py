@@ -1,31 +1,17 @@
 from typing import Any, Dict, List, Optional
-from models.base_adapter import get_adapter
+
+from models.base_adapter import LLMAdapter, get_adapter
+
 
 class Agent:
-    def __init__(self, name: str, role: str, bias: str, llm: str):
+    """A persona bound to its own model adapter."""
+
+    def __init__(self, name: str, persona: str = "", model: Optional[Dict[str, Any]] = None,
+                 adapter: Optional[LLMAdapter] = None):
         self.name = name
-        self.role = role
-        self.bias = bias
-        self.llm = llm
-        self.adapter = get_adapter(llm)
+        self.persona = persona
+        self.model_cfg = model or {"provider": "mock"}
+        self.adapter = adapter or get_adapter(self.model_cfg)
 
-    def answer(self, question: str) -> (str, List[str], float):
-        prompt = f"Role: {self.role}\nBias: {self.bias}\nQuestion: {question}"
-        response = self.adapter.generate(prompt)
-        return response["text"], response["trace"], response["confidence"]
-
-    def critique(self, answer: str) -> (str, List[str], float):
-        prompt = f"Role: {self.role}\nBias: {self.bias}\nCritique: {answer}"
-        response = self.adapter.generate(prompt)
-        return response["text"], response["trace"], response["confidence"]
-
-    def refine(self, question: str, prev_answer: str, critiques: List[Dict[str, Any]]) -> (str, List[str], float):
-        prompt = f"Role: {self.role}\nBias: {self.bias}\nRefine: {prev_answer}\nCritiques: {critiques}\nQuestion: {question}"
-        response = self.adapter.generate(prompt)
-        return response["text"], response["trace"], response["confidence"]
-
-    def arbitrate(self, question: str, answers: List[str]) -> (str, List[str], float, float):
-        prompt = f"Arbitrate answers: {answers}\nQuestion: {question}"
-        response = self.adapter.generate(prompt)
-        # Assume response includes accuracy metric
-        return response["text"], response["trace"], response["confidence"], response.get("accuracy", 0.0)
+    def respond(self, system: str, user: str, max_tokens: int = 400, **kwargs: Any) -> str:
+        return self.adapter.chat(system, [{"role": "user", "content": user}], max_tokens=max_tokens, **kwargs)

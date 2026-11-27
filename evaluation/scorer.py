@@ -1,19 +1,42 @@
-from typing import List
+from typing import Any, Dict, List
+
 import numpy as np
 
+
 def consensus_score(answers: List[str]) -> float:
-    # Dummy: higher if answers are similar
     return float(len(set(answers)) == 1)
 
+
 def contradiction_penalty(answers: List[str]) -> float:
-    # Dummy: higher if answers contradict
     return float(len(set(answers)) > 1)
 
+
 def hallucination_likelihood(answers: List[str], question: str) -> float:
-    # Dummy: always 0.2
+    # Placeholder until a grounding check against the case file is added.
     return 0.2
 
+
 def agreement_matrix(answers: List[str]):
-    # Dummy: identity matrix
     n = len(answers)
     return np.eye(n).tolist()
+
+
+def trial_metrics(transcript: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Simple per-trial statistics: who held the floor, and how often a model fell back."""
+    words_by_side: Dict[str, int] = {}
+    words_by_role: Dict[str, int] = {}
+    questions_by_role: Dict[str, int] = {}
+    for t in transcript:
+        n = len(t["text"].split())
+        words_by_side[t["side"]] = words_by_side.get(t["side"], 0) + n
+        words_by_role[t["speaker"]] = words_by_role.get(t["speaker"], 0) + n
+        questions_by_role[t["speaker"]] = questions_by_role.get(t["speaker"], 0) + t["text"].count("?")
+    p, d = words_by_side.get("plaintiff", 0), words_by_side.get("defendant", 0)
+    return {
+        "turns": len(transcript),
+        "words_by_side": words_by_side,
+        "words_by_role": words_by_role,
+        "questions_by_role": questions_by_role,
+        "floor_balance": round(p / (p + d), 3) if p + d else None,
+        "fallback_turns": sum(1 for t in transcript if t.get("fallback")),
+    }

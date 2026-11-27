@@ -1,14 +1,14 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { viteSingleFile } from 'vite-plugin-singlefile';
 
-export default defineConfig({
-  plugins: [react()],
+// `npm run build:artifact` produces one self-contained HTML file (dist-artifact/)
+// that runs the whole trial in the browser, used for the hosted live preview.
+export default defineConfig(({ mode }) => ({
+  plugins: mode === 'artifact' ? [react(), viteSingleFile()] : [react()],
+  build: { outDir: mode === 'artifact' ? 'dist-artifact' : 'dist' },
   server: {
-    proxy: {
-      '/debate': 'http://localhost:8000',
-      '/agents': 'http://localhost:8000',
-      '/batch': 'http://localhost:8000',
-      '/analytics': 'http://localhost:8000',
-    },
+    fs: { allow: ['..'] },
+    proxy: { '/api': 'http://localhost:8000' },
   },
-});
+}));
