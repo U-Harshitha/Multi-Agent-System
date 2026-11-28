@@ -49,11 +49,12 @@ def _registry():
     from .lmstudio_adapter import LMStudioAdapter
     from .mock_adapter import MockAdapter
     from .ollama_adapter import OllamaAdapter
-    from .openai_adapter import OpenAIAdapter, OpenAICompatAdapter
+    from .openai_adapter import GroqAdapter, OpenAIAdapter, OpenAICompatAdapter
 
     return {
         "anthropic": AnthropicAdapter,
         "openai": OpenAIAdapter,
+        "groq": GroqAdapter,
         "openai_compat": OpenAICompatAdapter,  # vLLM / TGI / any OpenAI-compatible server (fine-tuned models)
         "lmstudio": LMStudioAdapter,
         "ollama": OllamaAdapter,
@@ -61,7 +62,7 @@ def _registry():
     }
 
 
-PROVIDERS = ["anthropic", "openai", "openai_compat", "lmstudio", "ollama", "mock"]
+PROVIDERS = ["anthropic", "groq", "openai", "openai_compat", "lmstudio", "ollama", "mock"]
 
 
 def get_adapter(cfg: Union[str, Dict[str, Any], None]) -> LLMAdapter:

@@ -1,0 +1,42 @@
+# Render Blueprint: https://render.com/docs/blueprint-spec
+# Render → New → Blueprint → pick this repo → paste GROQ_API_KEY when asked → Apply.
+#
+# One web service serves both the courtroom UI and its API under /courtroom.
+# The portfolio proxies /courtroom to it (see vercel.json in U-Harshitha/Portfolio),
+# the same way it proxies /research and /hangman.
+services:
+  - type: web
+    name: multi-agent-courtroom
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt && cd frontend && npm ci && npm run build
+    startCommand: uvicorn backend.main:server --host 0.0.0.0 --port $PORT
+    healthCheckPath: /courtroom/api/health
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      - key: NODE_VERSION
+        value: "20"
+      - key: COURT_BASE_PATH
+        value: /courtroom
+      - key: VITE_BASE_PATH
+        value: /courtroom/
+      - key: VITE_PORTFOLIO_URL
+        value: https://harshitha-upadhyayula.vercel.app
+      # Every role runs on Groq by default; the tier decides the model:
+      # judge = complex, counsel and jury = default, witnesses and clerk = quick.
+      - key: COURT_PROVIDER
+        value: groq
+      - key: COURT_MODEL_COMPLEX
+        value: openai/gpt-oss-120b
+      - key: COURT_MODEL_DEFAULT
+        value: llama-3.3-70b-versatile
+      - key: COURT_MODEL_QUICK
+        value: llama-3.1-8b-instant
+      # Free key: console.groq.com → API Keys.
+      - key: GROQ_API_KEY
+        sync: false
+      # Optional: set to switch to Claude (and change COURT_PROVIDER to anthropic).
+      - key: ANTHROPIC_API_KEY
+        sync: false

@@ -1,4 +1,5 @@
 import os
+import re
 from typing import Any, Dict, List, Tuple
 
 import requests
@@ -36,13 +37,17 @@ class OpenAICompatAdapter(LLMAdapter):
             headers["Authorization"] = f"Bearer {self.api_key}"
         msgs = ([{"role": "system", "content": system}] if system else []) + list(messages)
         body = {"model": self.model, "messages": msgs, "temperature": temperature, "max_tokens": max_tokens}
+        if "gpt-oss" in (self.model or ""):
+            # Reasoning models spend tokens thinking first; keep it short and leave room for the answer.
+            body.update(reasoning_effort="low", max_tokens=max_tokens + 1024)
         try:
             resp = requests.post(f"{self.base_url}/chat/completions", headers=headers, json=body, timeout=180)
         except requests.RequestException as exc:
             raise AdapterError(f"{self.provider} unreachable at {self.base_url}: {exc}") from exc
         if resp.status_code != 200:
             raise AdapterError(f"{self.provider} {resp.status_code}: {resp.text[:300]}")
-        return resp.json()["choices"][0]["message"]["content"].strip()
+        text = resp.json()["choices"][0]["message"].get("content") or ""
+        return re.sub(r"<think>.*?</think>", "", text, flags=re.S).strip()
 
 
 class OpenAIAdapter(OpenAICompatAdapter):
@@ -53,3 +58,15 @@ class OpenAIAdapter(OpenAICompatAdapter):
 
     def __init__(self, model: str = None, **options: Any):
         super().__init__(model or "gpt-4o-mini", **options)
+
+
+class GroqAdapter(OpenAICompatAdapter):
+    """Groq's hosted open models (OpenAI-compatible API)."""
+
+    provider = "groq"
+    default_base_url = "https://api.groq.com/openai/v1"
+    api_key_env = "GROQ_API_KEY"
+    requires_key = True
+
+    def __init__(self, model: str = None, **options: Any):
+        super().__init__(model or "llama-3.3-70b-versatile", **options)

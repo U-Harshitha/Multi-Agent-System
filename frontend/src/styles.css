@@ -46,6 +46,7 @@ button, select, input, textarea { font: inherit; color: inherit; }
 .top { display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: center; justify-content: space-between; padding-bottom: 14px; border-bottom: 1px solid var(--rule); }
 .brand { display: flex; gap: 12px; align-items: center; }
 .brand h1 { font: 600 1.45rem/1.1 var(--font-display); margin: 0; text-wrap: balance; }
+.brand p a { color: var(--brass); text-transform: none; letter-spacing: 0; }
 .brand p { margin: 2px 0 0; color: var(--muted); font-size: .8rem; letter-spacing: .04em; text-transform: uppercase; }
 .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
 .ctl { display: grid; gap: 2px; }

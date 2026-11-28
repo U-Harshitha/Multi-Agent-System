@@ -6,7 +6,7 @@ import { Avatar } from './Character';
 export type EngineId = 'claude' | 'server' | 'demo';
 
 const ROLE_ORDER = ['judge', 'plaintiff_counsel', 'defense_counsel', 'plaintiff_witness', 'defense_witness', 'jury', 'clerk'];
-const PROVIDERS = ['anthropic', 'openai', 'openai_compat', 'lmstudio', 'ollama', 'mock'];
+const PROVIDERS = ['groq', 'anthropic', 'openai', 'openai_compat', 'lmstudio', 'ollama', 'mock'];
 
 export function modelLabel(m: ModelCfg | undefined, engine: EngineId) {
   if (!m) return '';

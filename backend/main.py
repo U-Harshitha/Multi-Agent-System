@@ -7,11 +7,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 
-from agents.prompting import load_config
+from fastapi.responses import RedirectResponse
+
 from models.base_adapter import PROVIDERS, get_adapter
 
 from .database import get_trial, list_trials, save_trial
 from .orchestrator import CourtroomOrchestrator
+from .settings import BASE_PATH, server_config
 
 app = FastAPI(title="Courtroom Simulation API",
               description="Multi-agent courtroom: each role is its own agent backed by its own model.")
@@ -27,10 +29,15 @@ class TrialRequest(BaseModel):
     steps: Optional[List[str]] = None              # run only these procedure steps
 
 
+class TurnRequest(TrialRequest):
+    step: str                                      # procedure step id to speak
+    transcript: List[Dict[str, Any]] = []          # turns so far: {label, text, ...}
+
+
 def _case_for(req: TrialRequest) -> Dict[str, Any]:
     if req.case:
         return req.case
-    config = load_config()
+    config = server_config()
     cases = {c["id"]: c for c in config["cases"]}
     case_id = req.case_id or config["cases"][0]["id"]
     if case_id not in cases:
@@ -45,7 +52,7 @@ def health():
 
 @app.get("/api/config")
 def config():
-    return load_config()
+    return server_config()
 
 
 @app.get("/api/providers")
@@ -59,14 +66,14 @@ def providers():
 
 @app.post("/api/trial")
 def run_trial(req: TrialRequest):
-    result = CourtroomOrchestrator(_case_for(req), req.roles).run(req.steps)
+    result = CourtroomOrchestrator(_case_for(req), req.roles, server_config()).run(req.steps)
     save_trial(result)
     return result
 
 
 @app.post("/api/trial/stream")
 def stream_trial(req: TrialRequest):
-    orchestrator = CourtroomOrchestrator(_case_for(req), req.roles)
+    orchestrator = CourtroomOrchestrator(_case_for(req), req.roles, server_config())
 
     def events():
         result: Dict[str, Any] = {}
@@ -80,6 +87,20 @@ def stream_trial(req: TrialRequest):
 
     return StreamingResponse(events(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+@app.post("/api/turn")
+def one_turn(req: TurnRequest):
+    """Generate a single turn. The browser drives the trial one short request at a
+    time, which survives proxies and serverless timeouts better than one long stream."""
+    orchestrator = CourtroomOrchestrator(_case_for(req), req.roles, server_config())
+    step = next((s for s in orchestrator.config["procedure"] if s["id"] == req.step), None)
+    if not step:
+        raise HTTPException(404, f"Unknown step '{req.step}'")
+    transcript = [{"label": t.get("label", ""), "text": t.get("text", "")} for t in req.transcript][-40:]
+    out = orchestrator.agents[step["speaker"]].speak(step, transcript, orchestrator.ctx)
+    role = orchestrator.roles[step["speaker"]]
+    return {"text": out["text"], "fallback": out["fallback"], "error": out["error"], "model": role.get("model")}
 
 
 @app.get("/api/trials")
@@ -105,3 +126,16 @@ def frontend(path: str):
     if os.path.isfile(index):
         return FileResponse(index)
     return {"message": "UI not built. Run `npm install && npm run build` in frontend/, or use `npm run dev`."}
+
+
+# `server` is what uvicorn runs. With COURT_BASE_PATH=/courtroom the whole app
+# (UI and API) lives under /courtroom, matching the portfolio's Vercel rewrite.
+if BASE_PATH:
+    server = FastAPI(title="Courtroom (mounted)", docs_url=None, redoc_url=None, openapi_url=None)
+    server.mount(BASE_PATH, app)
+
+    @server.get("/", include_in_schema=False)
+    def _root():
+        return RedirectResponse(BASE_PATH + "/")
+else:
+    server = app

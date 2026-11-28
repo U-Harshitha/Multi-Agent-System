@@ -1,4 +1,4 @@
-import type { CaseFile, RoleOverride, TrialEvent } from '../types';
+import type { CaseFile, ModelCfg, RoleOverride } from '../types';
 import type { Generate } from './runner';
 
 /** Scripted lines from courtroom.json: works offline with no model at all. */
@@ -41,33 +41,37 @@ export function claudeGenerate(sample: any): Generate {
   };
 }
 
-/** Python backend (FastAPI): streams events over SSE from /api/trial/stream. */
+/** Python backend (FastAPI). URLs are relative to the app's base path (/ or /courtroom/). */
+export const apiUrl = (path: string) => `${import.meta.env.BASE_URL}api/${path}`;
+
 export async function serverAvailable(): Promise<boolean> {
   if ((window as any).claude) return false;
   try {
-    const r = await fetch('/api/health', { signal: AbortSignal.timeout(1500) });
+    const r = await fetch(apiUrl('health'), { signal: AbortSignal.timeout(4000) });
     return r.ok;
   } catch {
     return false;
   }
 }
 
-export async function runServerTrial(opts: {
-  caseFile: CaseFile; custom: boolean; overrides: Record<string, RoleOverride>;
-  emit: (e: TrialEvent) => void; signal: AbortSignal;
-}) {
-  const body = JSON.stringify(opts.custom ? { case: opts.caseFile, roles: opts.overrides } : { case_id: opts.caseFile.id, roles: opts.overrides });
-  const resp = await fetch('/api/trial/stream', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, signal: opts.signal });
-  if (!resp.ok || !resp.body) throw new Error(`Server returned ${resp.status}`);
-  const reader = resp.body.getReader();
-  const dec = new TextDecoder();
-  let buf = '';
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    buf += dec.decode(value, { stream: true });
-    const chunks = buf.split('\n\n');
-    buf = chunks.pop() || '';
-    for (const c of chunks) if (c.startsWith('data: ')) opts.emit(JSON.parse(c.slice(6)));
-  }
+/** The model each role uses on this server (set by COURT_PROVIDER on the host). */
+export async function serverModels(): Promise<Record<string, ModelCfg>> {
+  const cfg = await (await fetch(apiUrl('config'))).json();
+  return Object.fromEntries(Object.entries(cfg.roles).map(([rid, r]: [string, any]) => [rid, r.model]));
+}
+
+/** One short request per turn: the browser drives the procedure, the server runs the role's model. */
+export function serverGenerate(caseFile: CaseFile, custom: boolean, overrides: Record<string, RoleOverride>): Generate {
+  return async ({ step, turns, mock, signal }) => {
+    try {
+      const body = { ...(custom ? { case: caseFile } : { case_id: caseFile.id }), roles: overrides, step: step.id,
+        transcript: turns.map((t) => ({ label: t.label, text: t.text })) };
+      const r = await fetch(apiUrl('turn'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal });
+      if (!r.ok) throw new Error(`server returned ${r.status}`);
+      return await r.json();
+    } catch (e: any) {
+      if (signal.aborted) return { text: '' };
+      return { text: mock, fallback: true, error: e?.message || 'server unreachable' };
+    }
+  };
 }

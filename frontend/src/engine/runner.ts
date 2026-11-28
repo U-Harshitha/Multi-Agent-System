@@ -4,9 +4,9 @@ import { baseContext, buildPrompts, parseVerdict, resolveRoles } from './templat
 
 export interface GenerateArgs {
   role: Role; step: Step; system: string; user: string; mock: string;
-  signal: AbortSignal; onText: (text: string) => void;
+  signal: AbortSignal; onText: (text: string) => void; turns: Turn[];
 }
-export type Generate = (a: GenerateArgs) => Promise<{ text: string; fallback?: boolean; error?: string | null }>;
+export type Generate = (a: GenerateArgs) => Promise<{ text: string; fallback?: boolean; error?: string | null; model?: Role['model'] }>;
 
 export async function runLocalTrial(opts: {
   cfg: CourtConfig; caseFile: CaseFile; overrides: Record<string, RoleOverride>;
@@ -23,11 +23,11 @@ export async function runLocalTrial(opts: {
     const role = roles[step.speaker];
     emit({ type: 'turn_start', index: i, step: step.id, phase: step.phase, speaker: role.id });
     const p = buildPrompts(cfg, role, step, turns, ctx);
-    const out = await generate({ role, step, ...p, signal, onText: (text) => emit({ type: 'delta', index: i, text }) });
+    const out = await generate({ role, step, ...p, turns, signal, onText: (text) => emit({ type: 'delta', index: i, text }) });
     if (signal.aborted) return;
     const turn: Turn = {
       index: i, step: step.id, phase: step.phase, speaker: role.id, name: role.name, label: role.label,
-      side: role.side, text: out.text.trim(), model: role.model, fallback: !!out.fallback, error: out.error ?? null,
+      side: role.side, text: out.text.trim(), model: out.model || role.model, fallback: !!out.fallback, error: out.error ?? null,
     };
     turns.push(turn);
     emit({ type: 'turn', ...turn });

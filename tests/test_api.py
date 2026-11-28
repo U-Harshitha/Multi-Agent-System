@@ -32,3 +32,38 @@ class TestAPI(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestTurnEndpoint(unittest.TestCase):
+    def test_single_turn(self):
+        client = TestClient(app)
+        r = client.post("/api/turn", json={"case_id": "iyer-v-northwind", "step": "p_open", "roles": MOCK_ROLES,
+                                           "transcript": [{"label": "THE CLERK", "text": "All rise."}]})
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("Members of the jury", r.json()["text"])
+
+    def test_base_path_mount(self):
+        import importlib
+        import backend.settings
+        import backend.main
+        os.environ["COURT_BASE_PATH"] = "/courtroom"
+        try:
+            importlib.reload(backend.settings)
+            mod = importlib.reload(backend.main)
+            c = TestClient(mod.server)
+            self.assertTrue(c.get("/courtroom/api/health").json()["ok"])
+            self.assertEqual(c.get("/", follow_redirects=False).headers["location"], "/courtroom/")
+        finally:
+            del os.environ["COURT_BASE_PATH"]
+            importlib.reload(backend.settings)
+            importlib.reload(backend.main)
+
+    def test_server_provider_env(self):
+        from backend.settings import server_config
+        os.environ["COURT_PROVIDER"] = "groq"
+        try:
+            roles = server_config()["roles"]
+            self.assertEqual(roles["judge"]["model"]["provider"], "groq")
+            self.assertEqual(roles["plaintiff_witness"]["model"]["model"], "llama-3.1-8b-instant")
+        finally:
+            del os.environ["COURT_PROVIDER"]

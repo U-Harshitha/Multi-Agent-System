@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CONFIG } from './config';
-import { claudeGenerate, EngineStop, getClaudeSample, mockGenerate, runServerTrial, serverAvailable } from './engine/engines';
+import { claudeGenerate, EngineStop, getClaudeSample, mockGenerate, serverAvailable, serverGenerate, serverModels } from './engine/engines';
 import { runLocalTrial } from './engine/runner';
 import { resolveRoles } from './engine/template';
-import type { CaseFile, RoleOverride, TrialEvent, Turn } from './types';
+import type { CaseFile, ModelCfg, RoleOverride, TrialEvent, Turn } from './types';
 import { Courtroom } from './components/Courtroom';
 import { CaseFilePanel, CaseWriter, CastPanel, EngineId, Transcript } from './components/Panels';
 
+const PORTFOLIO = import.meta.env.VITE_PORTFOLIO_URL as string | undefined;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const SPEEDS = { '1×': 1, '2×': 2.2, 'Instant': 0 } as const;
 type Speed = keyof typeof SPEEDS;
@@ -28,10 +29,14 @@ export default function App() {
   const [caseId, setCaseId] = useState(CONFIG.cases[0].id);
   const caseFile = cases.find((c) => c.id === caseId) || cases[0];
   const [overrides, setOverrides] = useState<Record<string, RoleOverride>>({});
-  const roles = useMemo(() => resolveRoles(CONFIG, caseFile, overrides), [caseFile, overrides]);
-
   const [engines, setEngines] = useState<EngineId[]>(['demo']);
   const [engine, setEngine] = useState<EngineId>('demo');
+  const [hostModels, setHostModels] = useState<Record<string, ModelCfg>>({});
+  const roles = useMemo(() => {
+    const rs = resolveRoles(CONFIG, caseFile, overrides);
+    if (engine === 'server') for (const rid of Object.keys(rs)) if (!overrides[rid]?.model && hostModels[rid]) rs[rid].model = hostModels[rid];
+    return rs;
+  }, [caseFile, overrides, engine, hostModels]);
   const sampleRef = useRef<any>(null);
 
   const [status, setStatus] = useState<'idle' | 'running' | 'done'>('idle');
@@ -54,6 +59,7 @@ export default function App() {
       const [sample, server] = await Promise.all([getClaudeSample(), serverAvailable()]);
       if (!alive) return;
       sampleRef.current = sample;
+      if (server) serverModels().then((m) => alive && setHostModels(m)).catch(() => {});
       const list: EngineId[] = [...(sample ? ['claude' as const] : []), ...(server ? ['server' as const] : []), 'demo'];
       setEngines(list);
       setEngine(list[0]);
@@ -141,12 +147,12 @@ export default function App() {
     setStatus('running');
     const emit = emitFor(id);
     try {
-      if (engine === 'server') {
-        await runServerTrial({ caseFile, custom: caseFile.id.startsWith('custom-'), overrides, emit, signal: ctl.signal });
-      } else {
-        const generate = engine === 'claude' && sampleRef.current ? claudeGenerate(sampleRef.current) : mockGenerate;
-        await runLocalTrial({ cfg: CONFIG, caseFile, overrides, generate, emit, signal: ctl.signal });
-      }
+      const generate = engine === 'server' ? serverGenerate(caseFile, caseFile.id.startsWith('custom-'), overrides)
+        : engine === 'claude' && sampleRef.current ? claudeGenerate(sampleRef.current) : mockGenerate;
+      const serverOverrides = engine === 'server'
+        ? Object.fromEntries(Object.keys(CONFIG.roles).map((rid) => [rid, { ...overrides[rid], model: overrides[rid]?.model || hostModels[rid] }]))
+        : overrides;
+      await runLocalTrial({ cfg: CONFIG, caseFile, overrides: serverOverrides, generate, emit, signal: ctl.signal });
     } catch (err: any) {
       if (id !== runId.current || ctl.signal.aborted) return;
       if (err instanceof EngineStop) {
@@ -181,7 +187,8 @@ export default function App() {
           </svg>
           <div>
             <h1>Harbor County Moot Court</h1>
-            <p>{CONFIG.court.name} · {CONFIG.court.courtroom}</p>
+            <p>{CONFIG.court.name} · {CONFIG.court.courtroom}
+              {PORTFOLIO && <> · <a href={PORTFOLIO}>Back to portfolio</a></>}</p>
           </div>
         </div>
         <div className="controls">

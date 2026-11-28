@@ -23,7 +23,7 @@ side's witness → closings → jury instructions → deliberation and verdict �
 shared/courtroom.json   Single source of truth: roles, personas, model per role,
                         procedure, prompt templates, sample cases. Read by both engines.
 agents/                 CourtAgent (role + persona + its own model adapter) and prompt templating
-models/                 Adapters: anthropic, openai, openai_compat (vLLM/TGI, for fine-tuned
+models/                 Adapters: anthropic, groq, openai, openai_compat (vLLM/TGI, for fine-tuned
                         models), lmstudio, ollama, mock (offline scripted lines)
 backend/                FastAPI: orchestrator, SSE trial streaming, SQLite store of finished trials
 evaluation/             Trial metrics (floor balance, questions asked, fallbacks)
@@ -50,7 +50,20 @@ The UI has three engines:
   and each role calls Claude at its own model tier. Build it with `npm run build:artifact`.
 - **Scripted demo**: no model at all; useful for UI work.
 
-API: `GET /api/config`, `GET /api/providers`, `POST /api/trial`, `POST /api/trial/stream` (SSE),
+## Deploy (Render, served at /courtroom on the portfolio)
+
+`render.yaml` is a Render Blueprint: Render → New → Blueprint → pick this repo → paste `GROQ_API_KEY`
+(free at console.groq.com) → Apply. It creates one web service, `multi-agent-courtroom`, that serves the
+UI and API under `/courtroom`. The portfolio (U-Harshitha/Portfolio) proxies
+`https://harshitha-upadhyayula.vercel.app/courtroom` to it with a rewrite in its `vercel.json`.
+
+On the server every role runs on `COURT_PROVIDER` (Groq by default) and the role's tier picks its model:
+judge `COURT_MODEL_COMPLEX`, counsel and jury `COURT_MODEL_DEFAULT`, witnesses and clerk `COURT_MODEL_QUICK`.
+In server mode the browser drives the trial one turn at a time (`POST /api/turn`), so no single request
+runs long enough to hit a proxy timeout. The free Render plan sleeps when idle, so the first visit takes
+about 30 seconds to wake it.
+
+API: `GET /api/config`, `GET /api/providers`, `POST /api/turn`, `POST /api/trial`, `POST /api/trial/stream` (SSE),
 `GET /api/trials`, `GET /api/trials/{id}`. A trial request can name a sample `case_id` or send a full
 custom `case`, plus per-role overrides:
 
