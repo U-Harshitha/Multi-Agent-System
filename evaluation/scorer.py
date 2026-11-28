@@ -31,6 +31,15 @@ def trial_metrics(transcript: List[Dict[str, Any]]) -> Dict[str, Any]:
         words_by_side[t["side"]] = words_by_side.get(t["side"], 0) + n
         words_by_role[t["speaker"]] = words_by_role.get(t["speaker"], 0) + n
         questions_by_role[t["speaker"]] = questions_by_role.get(t["speaker"], 0) + t["text"].count("?")
+    objections: Dict[str, Dict[str, int]] = {}
+    for i, t in enumerate(transcript):
+        if t.get("kind") == "objection":
+            o = objections.setdefault(t["side"], {"raised": 0, "sustained": 0})
+            o["raised"] += 1
+            nxt = transcript[i + 1] if i + 1 < len(transcript) else {}
+            if nxt.get("ruling") == "sustained":
+                o["sustained"] += 1
+    cites = [c for t in transcript for c in t.get("citations", [])]
     p, d = words_by_side.get("plaintiff", 0), words_by_side.get("defendant", 0)
     return {
         "turns": len(transcript),
@@ -39,4 +48,7 @@ def trial_metrics(transcript: List[Dict[str, Any]]) -> Dict[str, Any]:
         "questions_by_role": questions_by_role,
         "floor_balance": round(p / (p + d), 3) if p + d else None,
         "fallback_turns": sum(1 for t in transcript if t.get("fallback")),
+        "objections": objections,
+        "citations": {"total": len(cites), "verified": sum(1 for c in cites if c["verified"]),
+                      "unverified": sorted({c["text"] for c in cites if not c["verified"]})},
     }

@@ -14,14 +14,34 @@ configuration**, so each role can later be backed by a separately trained model.
 | Jury foreperson | **only what was said on the record** | Sonnet-class |
 | Court clerk | caption | Haiku-class |
 
-A trial runs 17 steps: call to order → openings → direct and cross-examination of each
-side's witness → closings → jury instructions → deliberation and verdict → judgment.
+Two legal systems are built in:
+
+- **United States** (jury trial): call to order → openings → direct and cross-examination of each
+  side's witness → closings → jury instructions → jury deliberation and verdict → judgment.
+- **India** (bench trial, no jury): calling of the case → opening of the case → examination-in-chief and
+  cross-examination → final arguments → a reasoned judgment by the judge. Advocates wear bands, the court is
+  addressed as "Your Honour", and the law is Indian (BNS, Evidence Act / BSA, Contract Act).
+
+Examinations run question by question. After each question the opposing counsel may object, the judge rules
+(sustained or overruled), a sustained objection forces a rephrase, and the examiner ends with "No further questions".
+
+**Grounding.** `shared/law.json` is a small curated library of authorities (Federal Rules of Evidence, the
+Restatement, the Defend Trade Secrets Act; the Bharatiya Nyaya Sanhita, the Indian Evidence Act, the Indian Contract Act
+and others). The judge and counsel are given only the authorities relevant to the case, told to cite only those, and
+every citation in every turn is checked against the library. Unverified citations are flagged in the transcript
+and in the debrief.
+
+**In the UI:** court-pace playback with a skip button, a different voice per role (Claude voices in the
+claude.ai preview, the browser's voices elsewhere) and gavel sounds, a case debrief (floor time, questions,
+objections, citations, admissions on cross, and an optional consultant's read by a model), and a strategy lab
+that reruns the same case with different advocacy styles and compares win rates.
 
 ## Layout
 
 ```
-shared/courtroom.json   Single source of truth: roles, personas, model per role,
-                        procedure, prompt templates, sample cases. Read by both engines.
+shared/courtroom.json   Single source of truth: roles, personas, model per role, legal systems and
+                        their procedures, prompt templates, sample cases. Read by both engines.
+shared/law.json         Curated legal authorities for grounding and citation checks.
 agents/                 CourtAgent (role + persona + its own model adapter) and prompt templating
 models/                 Adapters: anthropic, groq, openai, openai_compat (vLLM/TGI, for fine-tuned
                         models), lmstudio, ollama, mock (offline scripted lines)
@@ -63,7 +83,7 @@ In server mode the browser drives the trial one turn at a time (`POST /api/turn`
 runs long enough to hit a proxy timeout. The free Render plan sleeps when idle, so the first visit takes
 about 30 seconds to wake it.
 
-API: `GET /api/config`, `GET /api/providers`, `POST /api/turn`, `POST /api/trial`, `POST /api/trial/stream` (SSE),
+API: `GET /api/config`, `GET /api/providers`, `POST /api/turn`, `POST /api/analyze`, `POST /api/trial`, `POST /api/trial/stream` (SSE),
 `GET /api/trials`, `GET /api/trials/{id}`. A trial request can name a sample `case_id` or send a full
 custom `case`, plus per-role overrides:
 

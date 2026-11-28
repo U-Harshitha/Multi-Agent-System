@@ -1,5 +1,6 @@
 import json
 import os
+import re
 from typing import Any, Dict, List, Optional
 
 from fastapi import FastAPI, HTTPException
@@ -9,6 +10,7 @@ from pydantic import BaseModel
 
 from fastapi.responses import RedirectResponse
 
+from agents.prompting import render
 from models.base_adapter import PROVIDERS, get_adapter
 
 from .database import get_trial, list_trials, save_trial
@@ -26,12 +28,17 @@ class TrialRequest(BaseModel):
     case_id: Optional[str] = None
     case: Optional[Dict[str, Any]] = None          # a full custom case; overrides case_id
     roles: Dict[str, Dict[str, Any]] = {}          # per-role overrides: persona_id, persona, model, name
-    steps: Optional[List[str]] = None              # run only these procedure steps
 
 
 class TurnRequest(TrialRequest):
-    step: str                                      # procedure step id to speak
+    step: str                                      # procedure step id (speech or examination)
+    micro: Optional[str] = None                    # for examinations: question | answer | objection_check | ruling | rephrase
+    exam: Dict[str, Any] = {}                      # examination state: round, last_question, objection
     transcript: List[Dict[str, Any]] = []          # turns so far: {label, text, ...}
+
+
+class AnalyzeRequest(TrialRequest):
+    transcript: List[Dict[str, Any]] = []
 
 
 def _case_for(req: TrialRequest) -> Dict[str, Any]:
@@ -66,7 +73,7 @@ def providers():
 
 @app.post("/api/trial")
 def run_trial(req: TrialRequest):
-    result = CourtroomOrchestrator(_case_for(req), req.roles, server_config()).run(req.steps)
+    result = CourtroomOrchestrator(_case_for(req), req.roles, server_config()).run()
     save_trial(result)
     return result
 
@@ -77,7 +84,7 @@ def stream_trial(req: TrialRequest):
 
     def events():
         result: Dict[str, Any] = {}
-        for event in orchestrator.run_stream(req.steps):
+        for event in orchestrator.run_stream():
             if event["type"] == "start":
                 result.update(trial_id=event["trial_id"], case=event["case"], roles=event["roles"])
             if event["type"] == "done":
@@ -93,14 +100,56 @@ def stream_trial(req: TrialRequest):
 def one_turn(req: TurnRequest):
     """Generate a single turn. The browser drives the trial one short request at a
     time, which survives proxies and serverless timeouts better than one long stream."""
-    orchestrator = CourtroomOrchestrator(_case_for(req), req.roles, server_config())
-    step = next((s for s in orchestrator.config["procedure"] if s["id"] == req.step), None)
+    orch = CourtroomOrchestrator(_case_for(req), req.roles, server_config())
+    step = next((s for s in orch.procedure if s["id"] == req.step), None)
     if not step:
         raise HTTPException(404, f"Unknown step '{req.step}'")
-    transcript = [{"label": t.get("label", ""), "text": t.get("text", "")} for t in req.transcript][-40:]
-    out = orchestrator.agents[step["speaker"]].speak(step, transcript, orchestrator.ctx)
-    role = orchestrator.roles[step["speaker"]]
-    return {"text": out["text"], "fallback": out["fallback"], "error": out["error"], "model": role.get("model")}
+    transcript = [{"label": t.get("label", ""), "text": t.get("text", "")} for t in req.transcript][-60:]
+    if step.get("type") == "exam":
+        speakers = {"question": step["examiner"], "rephrase": step["examiner"], "answer": step["witness"],
+                    "objection_check": step["opponent"], "ruling": "judge"}
+        if req.micro not in speakers:
+            raise HTTPException(400, "Examination steps need micro: " + ", ".join(speakers))
+        speaker = speakers[req.micro]
+        state = {"round": int(req.exam.get("round", 1)), "last_question": str(req.exam.get("last_question", ""))[:600],
+                 "objection": str(req.exam.get("objection", ""))[:400]}
+        out = orch.micro(step, req.micro, state, speaker, transcript)
+    else:
+        speaker = step["speaker"]
+        out = orch.turn(speaker, dict(step, phase=render(step["phase"], orch.ctx)), transcript)
+    return {"text": out["text"], "fallback": out["fallback"], "error": out["error"],
+            "model": orch.roles[speaker].get("model")}
+
+
+ANALYST_PROMPT = """You are a neutral, experienced trial consultant reviewing a simulated trial ({system}).
+Case: {title}. Possible outcomes: {verdicts}.
+
+TRANSCRIPT:
+{transcript}
+
+Reply with only a JSON object of this shape:
+{{"plaintiff_best": ["...", "..."], "defense_best": ["...", "..."], "turning_point": "...",
+  "missed_opportunity": "...", "stronger_side": "plaintiff" | "defendant", "confidence": 0-100}}
+Each string is one short sentence. Base everything only on the transcript."""
+
+
+@app.post("/api/analyze")
+def analyze(req: AnalyzeRequest):
+    """A consultant's read of a finished trial, using the judge's model on this server."""
+    orch = CourtroomOrchestrator(_case_for(req), req.roles, server_config())
+    transcript = "\n\n".join(f"{t.get('label', '')}: {t.get('text', '')}" for t in req.transcript[-80:])
+    prompt = ANALYST_PROMPT.format(system=orch.system["label"], title=orch.case.get("title", ""),
+                                   verdicts=" or ".join(orch.case.get("verdicts", [])), transcript=transcript[:60000])
+    agent = orch.agents["judge"]
+    ok, reason = agent.adapter.available()
+    if not ok:
+        return {"error": reason}
+    try:
+        text = agent.respond("", prompt, max_tokens=700)
+        m = re.search(r"\{.*\}", text, re.S)
+        return json.loads(m.group(0)) if m else {"error": "The model did not return an analysis."}
+    except Exception as exc:  # noqa: BLE001 - surface any provider error to the UI
+        return {"error": str(exc)[:300]}
 
 
 @app.get("/api/trials")

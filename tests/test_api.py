@@ -18,7 +18,7 @@ class TestAPI(unittest.TestCase):
         self.client = TestClient(app)
 
     def test_config_and_providers(self):
-        self.assertEqual(len(self.client.get("/api/config").json()["procedure"]), 17)
+        self.assertIn("india", self.client.get("/api/config").json()["systems"])
         self.assertTrue(self.client.get("/api/providers").json()["mock"]["available"])
 
     def test_stream_and_store(self):
@@ -41,6 +41,13 @@ class TestTurnEndpoint(unittest.TestCase):
                                            "transcript": [{"label": "THE CLERK", "text": "All rise."}]})
         self.assertEqual(r.status_code, 200)
         self.assertIn("Members of the jury", r.json()["text"])
+        r = client.post("/api/turn", json={"case_id": "state-v-shetty", "step": "pw_cross", "micro": "objection_check",
+                                           "exam": {"round": 1, "last_question": "Isn't it true?"}, "roles": MOCK_ROLES})
+        self.assertTrue(r.json()["text"].startswith("OBJECTION"))
+
+    def test_analyze_without_key(self):
+        r = TestClient(app).post("/api/analyze", json={"case_id": "iyer-v-northwind", "transcript": []})
+        self.assertIn("error", r.json())
 
     def test_base_path_mount(self):
         import importlib

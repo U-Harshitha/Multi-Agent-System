@@ -1,4 +1,5 @@
 export type Side = 'court' | 'plaintiff' | 'defendant';
+export type TurnKind = 'speech' | 'question' | 'answer' | 'objection' | 'ruling';
 
 export interface ModelCfg {
   provider: string;
@@ -9,7 +10,7 @@ export interface ModelCfg {
 
 export interface Look {
   skin: string; hair: string; hairStyle: string; outfit: string; accent: string;
-  prop?: string; glasses?: boolean;
+  prop?: string; glasses?: boolean; tie?: string; pocket?: boolean; bands?: boolean;
 }
 
 export interface Role {
@@ -22,48 +23,66 @@ export interface Persona { id: string; label: string; text: string }
 
 export interface Witness {
   name: string; label: string; role: string; knowledge: string;
-  testimony?: string; weakness?: string; weakness_q?: string;
+  testimony?: string; weakness?: string; weakness_q?: string; admission?: string; admitted?: string;
 }
 
 export interface CaseFile {
-  id: string; title: string; docket: string; kind: string;
+  id: string; system?: 'us' | 'india'; title: string; docket: string; kind: string;
   plaintiff: string; defendant: string;
   sides: { plaintiff: string; defendant: string };
   verdicts: string[]; standard: string; summary: string;
   facts: string[]; evidence: string[];
   plaintiff_theory: string; defense_theory: string;
-  elements?: string; next_step?: string;
+  elements?: string; next_step?: string; authorities?: string[];
   plaintiff_witness: Witness; defense_witness: Witness;
 }
 
+export interface ExamMock {
+  questions: string[]; answers: string[];
+  objection?: { round: number; text: string; ruling: string; sustained: boolean; rephrase?: string };
+}
+
 export interface Step {
-  id: string; phase: string; speaker: string; max_words: number;
-  instruction: string; mock: string; on_stand?: string;
+  id: string; phase: string; type?: 'exam'; speaker?: string; max_words?: number;
+  instruction?: string; mock?: any; verdict?: boolean;
+  kind?: string; examiner?: string; witness?: string; opponent?: string; max_rounds?: number;
+}
+
+export interface LegalSystem {
+  label: string; court: { name: string; courtroom: string }; address: string; has_jury: boolean;
+  verdict_eyebrow: string; conventions: string; objection_grounds: string;
+  roles: Record<string, Partial<Role>>; procedure: Step[];
 }
 
 export interface CourtConfig {
-  court: { name: string; courtroom: string };
   model_tiers: Record<string, { label: string; anthropic_model: string }>;
   roles: Record<string, Role>;
   persona_sets: Record<string, Persona[]>;
   prompts: { system: string; turn: string };
   brief: Record<string, string>;
-  procedure: Step[];
+  micro: Record<string, { max_words: number; instruction: string }>;
+  exam_kinds: Record<string, { label: string; style: string }>;
+  systems: Record<string, LegalSystem>;
   cases: CaseFile[];
 }
 
+export interface Authority { id: string; system: string; tags: string[]; cite: string; text: string }
+
 export interface RoleOverride { persona_id?: string; persona?: string; model?: ModelCfg; name?: string }
+
+export interface Citation { key: string; text: string; verified: boolean }
 
 export interface Turn {
   index: number; step: string; phase: string; speaker: string; name: string; label: string;
-  side: Side; text: string; model?: ModelCfg; fallback?: boolean; error?: string | null;
+  side: Side; text: string; kind: TurnKind; on_stand?: string | null; ruling?: 'sustained' | 'overruled';
+  model?: ModelCfg; fallback?: boolean; error?: string | null; citations?: Citation[];
 }
 
 export type TrialEvent =
-  | { type: 'start'; roles: Record<string, Role>; steps: { id: string; phase: string; speaker: string }[] }
-  | { type: 'turn_start'; index: number; step: string; phase: string; speaker: string }
+  | { type: 'start'; roles: Record<string, Role> }
+  | { type: 'turn_start'; index: number; step: string; phase: string; speaker: string; kind: TurnKind; on_stand?: string | null }
   | { type: 'delta'; index: number; text: string }
   | ({ type: 'turn' } & Turn)
   | { type: 'verdict'; verdict: string | null }
-  | { type: 'done'; verdict: string | null; metrics?: any }
+  | { type: 'done'; verdict: string | null }
   | { type: 'error'; message: string };

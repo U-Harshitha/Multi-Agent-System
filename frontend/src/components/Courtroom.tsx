@@ -1,4 +1,4 @@
-import type { CaseFile, Look, Role } from '../types';
+import type { CaseFile, LegalSystem, Look, Role } from '../types';
 import { Character } from './Character';
 
 type Pos = { x: number; y: number; s: number };
@@ -26,9 +26,11 @@ const t = (p: Pos, lift = 0) => ({ transform: `translate(${p.x}px, ${p.y - lift}
 
 export function Courtroom(props: {
   roles: Record<string, Role>; caseFile: CaseFile; speaker: string | null; onStand: string | null;
-  gavel: number; verdict: string | null; courtName: string;
+  gavel: number; verdict: string | null; system: LegalSystem & { id: string };
 }) {
-  const { roles, caseFile, speaker, onStand, gavel, verdict, courtName } = props;
+  const { roles, caseFile, speaker, onStand, gavel, verdict, system } = props;
+  const courtName = system.court.name;
+  const india = system.id === 'india';
   const posOf = (rid: string) => (onStand === rid ? STAND : SEATS[rid]);
   const lift = (rid: string) => (speaker === rid && rid.endsWith('counsel') ? 24 : 0);
   const person = (rid: string) => roles[rid] && (
@@ -71,7 +73,14 @@ export function Courtroom(props: {
         </g>
       </g>
       <text x="500" y="24" textAnchor="middle" className="scene-caption">{courtName.toUpperCase()}</text>
-      {[350, 650].map((x, i) => (
+      {india && (
+        <g transform="translate(180 118)">
+          <circle r="30" fill="#efe9dc" stroke="#7a5233" strokeWidth="5" />
+          {Array.from({ length: 12 }, (_, i) => <rect key={i} x="-1" y="-26" width="2" height="5" fill="#3a2a1c" transform={`rotate(${i * 30})`} />)}
+          <path d="M0,0 L0,-17 M0,0 L12,6" stroke="#1d1a16" strokeWidth="2.4" strokeLinecap="round" />
+        </g>
+      )}
+      {!india && [350, 650].map((x, i) => (
         <g key={x}>
           <line x1={x} x2={x} y1="30" y2="226" stroke="url(#brass)" strokeWidth="4" />
           <circle cx={x} cy="28" r="5" fill="url(#brass)" />
@@ -88,6 +97,7 @@ export function Courtroom(props: {
       {[0, 1, 2].map((i) => <rect key={i} x={378 + i * 88} y="262" width="72" height="84" rx="2" fill="none" stroke="#4a2e1b" strokeWidth="2.5" />)}
       <rect x="440" y="230" width="120" height="20" rx="2" fill="url(#brass)" />
       <text x="500" y="244" textAnchor="middle" className="plate">{roles.judge?.name}</text>
+      {india && <text x="500" y="300" textAnchor="middle" className="seat-label">{roles.judge?.title.toUpperCase()}</text>}
       <g transform="translate(600 204)">
         <rect x="-14" y="-2" width="28" height="5" rx="2" fill="#3d2414" />
         <g key={gavel} className={gavel ? 'gavel strike' : 'gavel'}>
@@ -101,16 +111,35 @@ export function Courtroom(props: {
       <rect x="200" y="262" width="150" height="10" rx="2" fill="#8a5a38" />
       <rect x="208" y="270" width="134" height="92" fill="url(#wood)" />
       <rect x="226" y="254" width="34" height="9" fill="#efeae0" transform="rotate(-4 243 258)" />
-      <text x="275" y="300" textAnchor="middle" className="seat-label">CLERK</text>
+      <text x="275" y="300" textAnchor="middle" className="seat-label">{india ? 'BENCH CLERK' : 'CLERK'}</text>
 
-      {/* jury box */}
-      {JURORS.slice(0, 3).map((j, i) => <g key={i} style={t(j.pos)}><Character look={j.look} /></g>)}
-      <rect x="805" y="252" width="195" height="10" fill="#7a5233" />
-      {JURORS.slice(3).map((j, i) => <g key={i} style={t(j.pos)}><Character look={j.look} /></g>)}
-      {person('jury')}
-      <rect x="800" y="300" width="200" height="12" rx="2" fill="#8a5a38" />
-      <rect x="806" y="310" width="194" height="52" fill="url(#wood)" />
-      <text x="903" y="342" textAnchor="middle" className="seat-label">JURY</text>
+      {india ? (
+        <g>
+          {/* law reports shelf */}
+          <rect x="812" y="150" width="176" height="212" fill="url(#woodDark)" stroke="#2f1d10" strokeWidth="3" />
+          {[0, 1, 2].map((row) => (
+            <g key={row}>
+              <rect x="816" y={210 + row * 50} width="168" height="5" fill="#7a5233" />
+              {Array.from({ length: 11 }, (_, i) => {
+                const colors = ['#6d1f24', '#1f3a5c', '#2d4a35', '#6b5426', '#4a2335'];
+                const h = 34 + ((i * 7 + row * 3) % 9);
+                return <rect key={i} x={820 + i * 15} y={210 + row * 50 - h} width="13" height={h} fill={colors[(i + row) % 5]} />;
+              })}
+              <text x="900" y={204 + row * 50} textAnchor="middle" className="spine">{['SCC · AIR · ILR', 'BNS · BNSS · BSA', 'CPC · ICA · CPA'][row]}</text>
+            </g>
+          ))}
+        </g>
+      ) : (
+        <>
+          {JURORS.slice(0, 3).map((j, i) => <g key={i} style={t(j.pos)}><Character look={j.look} /></g>)}
+          <rect x="805" y="252" width="195" height="10" fill="#7a5233" />
+          {JURORS.slice(3).map((j, i) => <g key={i} style={t(j.pos)}><Character look={j.look} /></g>)}
+          {person('jury')}
+          <rect x="800" y="300" width="200" height="12" rx="2" fill="#8a5a38" />
+          <rect x="806" y="310" width="194" height="52" fill="url(#wood)" />
+          <text x="903" y="342" textAnchor="middle" className="seat-label">JURY</text>
+        </>
+      )}
 
       {/* witnesses (seated at counsel tables until called) */}
       {person('plaintiff_witness')}
@@ -121,7 +150,7 @@ export function Courtroom(props: {
       <rect x="658" y="284" width="130" height="78" fill="url(#wood)" />
       <path d="M760,282 L752,248" stroke="#2a2a2a" strokeWidth="2" />
       <ellipse cx="751" cy="246" rx="3" ry="5" fill="#2a2a2a" />
-      <text x="723" y="330" textAnchor="middle" className="seat-label">WITNESS</text>
+      <text x="723" y="330" textAnchor="middle" className="seat-label">{india ? 'WITNESS BOX' : 'WITNESS'}</text>
 
       {/* counsel */}
       {person('plaintiff_counsel')}
@@ -145,9 +174,9 @@ export function Courtroom(props: {
 
       {verdict && (
         <g className="verdict-card">
-          <rect x="300" y="380" width="400" height="86" rx="6" fill="#1d1a16" opacity=".92" />
-          <rect x="306" y="386" width="388" height="74" rx="4" fill="none" stroke="#d6b45c" strokeWidth="1.5" />
-          <text x="500" y="414" textAnchor="middle" className="verdict-eyebrow">THE JURY FINDS</text>
+          <rect x="270" y="380" width="460" height="86" rx="3" fill="#121418" opacity=".94" />
+          <rect x="276" y="386" width="448" height="74" rx="2" fill="none" stroke="#c9a04a" strokeWidth="1.2" />
+          <text x="500" y="414" textAnchor="middle" className="verdict-eyebrow">{system.verdict_eyebrow}</text>
           <text x="500" y="446" textAnchor="middle" className="verdict-text">{verdict}</text>
         </g>
       )}

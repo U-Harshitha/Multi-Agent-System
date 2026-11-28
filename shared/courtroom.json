@@ -1,8 +1,4 @@
 {
-  "court": {
-    "name": "Superior Court of Harbor County",
-    "courtroom": "Department 12"
-  },
   "model_tiers": {
     "complex": {
       "label": "Opus-class (deep reasoning)",
@@ -26,6 +22,7 @@
       "persona_set": "clerk",
       "default_persona": "crisp",
       "sees": [
+        "system",
         "caption"
       ],
       "model": {
@@ -50,8 +47,10 @@
       "persona_set": "judge",
       "default_persona": "measured",
       "sees": [
+        "system",
         "caption",
-        "public"
+        "public",
+        "authorities"
       ],
       "model": {
         "provider": "anthropic",
@@ -74,11 +73,13 @@
       "label": "MS. RAMAN",
       "side": "plaintiff",
       "persona_set": "counsel",
-      "default_persona": "storyteller",
+      "default_persona": "closer",
       "sees": [
+        "system",
         "caption",
         "public",
-        "plaintiff_strategy"
+        "plaintiff_strategy",
+        "authorities"
       ],
       "model": {
         "provider": "anthropic",
@@ -89,9 +90,11 @@
         "skin": "#a8714f",
         "hair": "#16100c",
         "hairStyle": "long",
-        "outfit": "#24456b",
-        "accent": "#e9eef5",
-        "prop": "folder"
+        "outfit": "#1f2d44",
+        "accent": "#eef1f6",
+        "prop": "folder",
+        "tie": "#8a6a2f",
+        "pocket": true
       }
     },
     "defense_counsel": {
@@ -102,9 +105,11 @@
       "persona_set": "counsel",
       "default_persona": "technician",
       "sees": [
+        "system",
         "caption",
         "public",
-        "defense_strategy"
+        "defense_strategy",
+        "authorities"
       ],
       "model": {
         "provider": "anthropic",
@@ -115,10 +120,12 @@
         "skin": "#7a4b32",
         "hair": "#141010",
         "hairStyle": "crop",
-        "outfit": "#5b2230",
-        "accent": "#efe7e8",
+        "outfit": "#26272c",
+        "accent": "#f2f2f2",
         "prop": "folder",
-        "glasses": true
+        "glasses": true,
+        "tie": "#7d1f2c",
+        "pocket": true
       }
     },
     "plaintiff_witness": {
@@ -128,6 +135,7 @@
       "persona_set": "witness",
       "default_persona": "earnest",
       "sees": [
+        "system",
         "caption",
         "plaintiff_witness"
       ],
@@ -151,6 +159,7 @@
       "persona_set": "witness",
       "default_persona": "confident",
       "sees": [
+        "system",
         "caption",
         "defense_witness"
       ],
@@ -175,6 +184,7 @@
       "persona_set": "jury",
       "default_persona": "deliberative",
       "sees": [
+        "system",
         "caption",
         "jury"
       ],
@@ -223,6 +233,11 @@
       }
     ],
     "counsel": [
+      {
+        "id": "closer",
+        "label": "The closer",
+        "text": "A sharp, unflappable closer. You are always three moves ahead, never show doubt, keep your sentences short and confident, and turn the other side's best point into your own. You end each argument with one memorable line."
+      },
       {
         "id": "storyteller",
         "label": "Storyteller",
@@ -295,154 +310,10 @@
     "defense_strategy": "YOUR CASE THEORY (privileged, prepared with your client):\n{{case.defense_theory}}",
     "plaintiff_witness": "WHAT YOU REMEMBER, as {{case.plaintiff_witness.name}} ({{case.plaintiff_witness.role}}):\n{{case.plaintiff_witness.knowledge}}\n\nA weak spot you would rather not dwell on, but will admit truthfully if asked directly: {{case.plaintiff_witness.weakness}}",
     "defense_witness": "WHAT YOU REMEMBER, as {{case.defense_witness.name}} ({{case.defense_witness.role}}):\n{{case.defense_witness.knowledge}}\n\nA weak spot you would rather not dwell on, but will admit truthfully if asked directly: {{case.defense_witness.weakness}}",
-    "jury": "You and your fellow jurors know only what was said on the record in court. Ignore anything that was not in the transcript."
+    "jury": "You and your fellow jurors know only what was said on the record in court. Ignore anything that was not in the transcript.",
+    "system": "COURT AND CONVENTIONS: {{system.court.name}}, {{system.court.courtroom}}. {{system.conventions}}",
+    "authorities": "LEGAL AUTHORITIES you may rely on. Cite only these, by the exact citation shown. Never cite any other statute, rule or case.\n{{authorities|bullets}}"
   },
-  "procedure": [
-    {
-      "id": "call",
-      "phase": "Calling of the case",
-      "speaker": "clerk",
-      "max_words": 60,
-      "instruction": "Call the court to order: ask all to rise, announce the court in session with {{roles.judge.name}} presiding, and call the case by its title and number.",
-      "mock": "All rise. The {{court.name}}, {{court.courtroom}}, is now in session, the {{roles.judge.name}} presiding. Calling case number {{case.docket}}, {{case.title}}. Please be seated and come to order."
-    },
-    {
-      "id": "open_court",
-      "phase": "Opening of proceedings",
-      "speaker": "judge",
-      "max_words": 120,
-      "instruction": "Open the proceedings. Confirm counsel are present, describe in neutral terms what the jury must decide, explain the order of the trial, and invite the {{sides.plaintiff}}'s opening statement.",
-      "mock": "Good morning. Counsel, please note your appearances for the record. Members of the jury, in this matter {{case.plaintiff}} brings claims against {{case.defendant}}. You will hear opening statements, then witnesses for each side, then closing arguments, and finally my instructions on the law. The {{sides.plaintiff}} carries the burden of proof, which here is {{case.standard}}. {{roles.plaintiff_counsel.name}}, you may open."
-    },
-    {
-      "id": "p_open",
-      "phase": "Opening statement",
-      "speaker": "plaintiff_counsel",
-      "max_words": 160,
-      "instruction": "Deliver your opening statement to the jury. Preview your theory of the case and what the evidence will show. Do not argue the law yet.",
-      "mock": "Thank you, Your Honor. Members of the jury, this case is about responsibility. {{case.plaintiff_theory}} You will see {{case.evidence.0}}, and you will hear from {{case.plaintiff_witness.name}} in their own words. At the end, we will ask you to return a verdict: {{case.verdicts.0}}."
-    },
-    {
-      "id": "d_open",
-      "phase": "Opening statement",
-      "speaker": "defense_counsel",
-      "max_words": 160,
-      "instruction": "Deliver your opening statement to the jury. Preview the defense theory, and remind the jury that the {{sides.plaintiff}} carries the burden of proof.",
-      "mock": "Members of the jury, there are two sides to every story, and you have only heard one. {{case.defense_theory}} Remember that the {{sides.plaintiff}} has to prove this case by {{case.standard}}. When you hear all the evidence, including from {{case.defense_witness.name}}, you will see why the right verdict is {{case.verdicts.1}}."
-    },
-    {
-      "id": "p_direct_q",
-      "phase": "Direct examination",
-      "speaker": "plaintiff_counsel",
-      "max_words": 90,
-      "instruction": "Call your witness, {{case.plaintiff_witness.name}}, to the stand and begin direct examination. Ask two or three open-ended questions in this one turn that let the witness tell the key facts.",
-      "mock": "The {{sides.plaintiff}} calls {{case.plaintiff_witness.name}}. Please tell the jury who you are and how you are connected to this case. In your own words, what happened that day? And how has it affected you since?",
-      "on_stand": "plaintiff_witness"
-    },
-    {
-      "id": "p_direct_a",
-      "phase": "Direct examination",
-      "speaker": "plaintiff_witness",
-      "max_words": 140,
-      "instruction": "Answer the questions {{roles.plaintiff_counsel.name}} just asked you, in the first person, from your own memory.",
-      "mock": "My name is {{case.plaintiff_witness.name}}; I am {{case.plaintiff_witness.role}}. {{case.plaintiff_witness.testimony}}",
-      "on_stand": "plaintiff_witness"
-    },
-    {
-      "id": "d_cross_q",
-      "phase": "Cross-examination",
-      "speaker": "defense_counsel",
-      "max_words": 90,
-      "instruction": "Cross-examine {{case.plaintiff_witness.name}}. Ask two or three short, pointed, leading questions that test the weaknesses in their account.",
-      "mock": "{{case.plaintiff_witness.name}}, you would agree you cannot be certain of every detail that day? Isn't it true that {{case.plaintiff_witness.weakness_q}} And you never raised that with anyone at the time, did you?",
-      "on_stand": "plaintiff_witness"
-    },
-    {
-      "id": "d_cross_a",
-      "phase": "Cross-examination",
-      "speaker": "plaintiff_witness",
-      "max_words": 110,
-      "instruction": "Answer the cross-examination questions {{roles.defense_counsel.name}} just asked. Be truthful, including about any weak spot, but you may explain briefly.",
-      "mock": "I'm certain about what matters. {{case.plaintiff_witness.weakness}} But that doesn't change what I saw and what happened to me.",
-      "on_stand": "plaintiff_witness"
-    },
-    {
-      "id": "d_direct_q",
-      "phase": "Direct examination",
-      "speaker": "defense_counsel",
-      "max_words": 90,
-      "instruction": "Call your witness, {{case.defense_witness.name}}, to the stand and begin direct examination. Ask two or three open-ended questions in this one turn.",
-      "mock": "The {{sides.defendant}} calls {{case.defense_witness.name}}. Please tell the jury your role. What did you see or do in connection with these events? And what procedures were in place?",
-      "on_stand": "defense_witness"
-    },
-    {
-      "id": "d_direct_a",
-      "phase": "Direct examination",
-      "speaker": "defense_witness",
-      "max_words": 140,
-      "instruction": "Answer the questions {{roles.defense_counsel.name}} just asked you, in the first person, from your own memory.",
-      "mock": "I'm {{case.defense_witness.name}}, {{case.defense_witness.role}}. {{case.defense_witness.testimony}}",
-      "on_stand": "defense_witness"
-    },
-    {
-      "id": "p_cross_q",
-      "phase": "Cross-examination",
-      "speaker": "plaintiff_counsel",
-      "max_words": 90,
-      "instruction": "Cross-examine {{case.defense_witness.name}}. Ask two or three short, pointed, leading questions that test the weaknesses in their account.",
-      "mock": "{{case.defense_witness.name}}, procedures only matter if they are followed, correct? Isn't it true that {{case.defense_witness.weakness_q}} So the jury should not take the paperwork at face value, should they?",
-      "on_stand": "defense_witness"
-    },
-    {
-      "id": "p_cross_a",
-      "phase": "Cross-examination",
-      "speaker": "defense_witness",
-      "max_words": 110,
-      "instruction": "Answer the cross-examination questions {{roles.plaintiff_counsel.name}} just asked. Be truthful, including about any weak spot, but you may explain briefly.",
-      "mock": "{{case.defense_witness.weakness}} That said, we acted reasonably with what we knew at the time.",
-      "on_stand": "defense_witness"
-    },
-    {
-      "id": "p_close",
-      "phase": "Closing argument",
-      "speaker": "plaintiff_counsel",
-      "max_words": 170,
-      "instruction": "Deliver your closing argument. Tie the testimony and exhibits to each element you must prove, answer the defense's best point, and ask for your verdict.",
-      "mock": "Members of the jury, you heard {{case.plaintiff_witness.name}}, and you heard the other side's own witness concede that {{case.defense_witness.weakness}} That admission matters. {{case.plaintiff_theory}} The evidence meets the standard of {{case.standard}}. We ask you to return a verdict {{case.verdicts.0}}."
-    },
-    {
-      "id": "d_close",
-      "phase": "Closing argument",
-      "speaker": "defense_counsel",
-      "max_words": 170,
-      "instruction": "Deliver your closing argument. Show where the {{sides.plaintiff}}'s proof falls short of the standard, use admissions from cross-examination, and ask for your verdict.",
-      "mock": "The {{sides.plaintiff}}'s own witness admitted that {{case.plaintiff_witness.weakness}} That is not a small detail. {{case.defense_theory}} If you have real doubts about whether the {{sides.plaintiff}} met the standard of {{case.standard}}, your duty is clear: {{case.verdicts.1}}."
-    },
-    {
-      "id": "instruct",
-      "phase": "Jury instructions",
-      "speaker": "judge",
-      "max_words": 160,
-      "instruction": "Instruct the jury. Explain the standard of proof ({{case.standard}}), the main elements they must find, that statements by counsel are not evidence, and that the verdict options are {{case.verdicts|or}}.",
-      "mock": "Members of the jury, you must decide this case only on the evidence: the testimony and the exhibits. What the lawyers said is not evidence. The {{sides.plaintiff}} must prove its case by {{case.standard}}. {{case.elements}} Your verdict will be either {{case.verdicts|or}}. You may now retire to deliberate."
-    },
-    {
-      "id": "deliberate",
-      "phase": "Deliberation & verdict",
-      "speaker": "jury",
-      "max_words": 170,
-      "instruction": "Report to the court on behalf of the jury of six. Briefly summarise the strongest point the jurors found for each side, mention any disagreement, and state the final vote. End with a final line in exactly this form: VERDICT: <one of {{case.verdicts|or}}>",
-      "mock": "Your Honor, the jury has reached a verdict. Jurors gave weight to the testimony of {{case.plaintiff_witness.name}}, and also to the admission that {{case.defense_witness.weakness}} Some jurors were concerned that {{case.plaintiff_witness.weakness}} After discussion, the vote was {{mock.vote}}.\nVERDICT: {{mock.verdict}}"
-    },
-    {
-      "id": "judgment",
-      "phase": "Judgment",
-      "speaker": "judge",
-      "max_words": 110,
-      "instruction": "Receive the jury's verdict, thank the jurors, enter judgment accordingly, state the next procedural step, and adjourn the court.",
-      "mock": "Thank you, members of the jury, for your careful service. The verdict, {{mock.verdict}}, will be entered as the judgment of this court. {{case.next_step}} This court is adjourned."
-    }
-  ],
   "cases": [
     {
       "id": "iyer-v-northwind",
@@ -487,7 +358,9 @@
         "knowledge": "You had finished an early swim and were walking at normal pace to the locker room. You saw no cone near the spot where you fell; it was water pooled about the size of a doormat, near the shower drain. You fell onto your right hand and heard your wrist crack. You missed ten weeks of work as a dental hygienist. Two weeks before the fall you had mentioned the puddle to a front-desk employee.",
         "testimony": "I had finished my swim and was walking to the locker room at a normal pace. There was a big pool of water by the shower drain, about the size of a doormat, and no cone anywhere near it. My feet went out from under me and I landed on my right hand. I heard my wrist crack. I couldn't work for ten weeks, and I had mentioned that puddle to the front desk two weeks earlier.",
         "weakness": "You were glancing at your phone to check the time just before you fell.",
-        "weakness_q": "you were looking at your phone when you fell?"
+        "weakness_q": "you were looking at your phone when you fell?",
+        "admission": "Yes, I glanced at my phone to check the time just before I fell.",
+        "admitted": "she was glancing at her phone just before she fell"
       },
       "defense_witness": {
         "name": "Tom Becker",
@@ -496,8 +369,21 @@
         "knowledge": "You placed a Wet Floor cone in the corridor at 6:15 a.m. after mopping. Your staff mop the pool corridor twice each morning. You opened maintenance ticket #2231 for the shower drain on 3 February; the plumber had been booked twice and cancelled once. You were not present when Iyer fell.",
         "testimony": "I've managed the facility for six years. On the morning of the fall, the corridor was mopped at 6:15 and I put the wet-floor cone out myself. We mop that corridor twice every morning because it is next to the pool. We take safety seriously and everyone who joins signs an agreement acknowledging that wet areas can be slippery.",
         "weakness": "The drain-repair ticket had been open for five weeks, and no one checked the corridor between 6:15 and 7:30.",
-        "weakness_q": "the drain ticket had been open for five weeks on the day she fell?"
-      }
+        "weakness_q": "the drain ticket had been open for five weeks on the day she fell?",
+        "admission": "Yes, the drain ticket had been open for five weeks, and nobody checked the corridor between 6:15 and 7:30.",
+        "admitted": "the drain ticket had been open for five weeks and nobody checked the corridor between 6:15 and 7:30"
+      },
+      "system": "us",
+      "authorities": [
+        "us-negligence",
+        "us-r2t-343",
+        "us-r2t-343a",
+        "us-exculpatory",
+        "us-preponderance",
+        "us-fre-611",
+        "us-fre-802",
+        "us-fre-602"
+      ]
     },
     {
       "id": "state-v-okafor",
@@ -540,7 +426,9 @@
         "knowledge": "You watched the CCTV feed live. You saw Okafor at kiosk 4, saw the screen go blank, and saw him put the laptop in a bag and walk briskly past the staffed exit without looking at the staff member there. You stopped him in the car park; he said the machine broke and he had paid. He could not show a receipt.",
         "testimony": "I was watching the live CCTV feed. I saw Mr. Okafor at kiosk 4, saw the screen go blank, and then he bagged the laptop and walked quickly past our staffed exit without stopping or looking over. I stopped him in the car park. He said the machine broke and he'd paid, but he had no receipt.",
         "weakness": "You did not check the kiosk error log or the payment system before stopping him.",
-        "weakness_q": "you never checked the kiosk's error log before you stopped him?"
+        "weakness_q": "you never checked the kiosk's error log before you stopped him?",
+        "admission": "No, I did not check the kiosk's error log or the payment system before I stopped him.",
+        "admitted": "she never checked the kiosk error log or the payment system before stopping him"
       },
       "defense_witness": {
         "name": "Daniel Okafor",
@@ -549,8 +437,19 @@
         "knowledge": "You scanned the laptop, tapped your card, and saw 'Approved' on the card reader just before the screen froze. Your banking app showed the $1,149 pending. You were in a hurry to make your shift. You thought the receipt simply had not printed.",
         "testimony": "I scanned the laptop and tapped my card, and the card reader said 'Approved' just before the screen froze. My banking app showed the $1,149 pending right away. I was late for my delivery shift, and I honestly thought the receipt just didn't print. I would never risk my job over a laptop.",
         "weakness": "You saw the kiosk screen freeze and chose not to ask a staff member before leaving.",
-        "weakness_q": "you saw the screen freeze and still walked past a staff member without saying a word?"
-      }
+        "weakness_q": "you saw the screen freeze and still walked past a staff member without saying a word?",
+        "admission": "Yes, I saw the screen freeze, and I didn't ask anyone before I left.",
+        "admitted": "he saw the screen freeze and walked out without asking anyone"
+      },
+      "system": "us",
+      "authorities": [
+        "us-theft-intent",
+        "us-winship",
+        "us-presumption",
+        "us-fre-611",
+        "us-fre-802",
+        "us-fre-602"
+      ]
     },
     {
       "id": "lumen-v-kestrel",
@@ -594,7 +493,9 @@
         "knowledge": "You led the algorithm team. Lumen's edge is its tuned stage thresholds and a proprietary labelled dataset of 40,000 nights, neither of which is public. Repository access was restricted to six engineers. You discovered the bulk download during a routine audit in March 2026.",
         "testimony": "I led the algorithm team at Lumen. Our real advantage is our tuned stage thresholds and a labelled dataset of forty thousand nights, and none of that is public. Only six engineers had access. During a routine audit in March I found that Mr. Mehta had downloaded over thirteen hundred files two days before he resigned.",
         "weakness": "Lumen did not disable Mehta's repository access until a week after he resigned, and never sent him a reminder of his confidentiality obligations.",
-        "weakness_q": "Lumen left his access switched on for a full week after he quit?"
+        "weakness_q": "Lumen left his access switched on for a full week after he quit?",
+        "admission": "Yes, his access stayed on for a week after he resigned, and we never sent him a reminder.",
+        "admitted": "Lumen left his access on for a week after he resigned and never reminded him of his obligations"
       },
       "defense_witness": {
         "name": "Arjun Mehta",
@@ -603,8 +504,577 @@
         "knowledge": "You downloaded files to hand over your work notes to a colleague and deleted them before leaving. At Kestrel you worked from the 2023 public paper and Kestrel's existing codebase. You never copied Lumen's thresholds or dataset.",
         "testimony": "I downloaded those files to prepare handover notes for my colleague, and I deleted them before my last day. At Kestrel I worked from the 2023 public paper and the code Kestrel already had. I never brought Lumen's thresholds or data with me. The overlap is the published method, not Lumen's secrets.",
         "weakness": "You have no record proving you deleted the files, and Kestrel's thresholds were tuned in March 2026, after you joined.",
-        "weakness_q": "you have no record at all that you deleted those files?"
+        "weakness_q": "you have no record at all that you deleted those files?",
+        "admission": "I have no record of deleting the files, and yes, the thresholds were tuned after I joined.",
+        "admitted": "he has no record of deleting the files and Kestrel's thresholds were tuned after he joined"
+      },
+      "system": "us",
+      "authorities": [
+        "us-dtsa-1836",
+        "us-dtsa-1839-3",
+        "us-dtsa-1839-6",
+        "us-preponderance",
+        "us-fre-611",
+        "us-fre-702"
+      ]
+    },
+    {
+      "id": "state-v-shetty",
+      "system": "india",
+      "title": "State v. Kiran Shetty",
+      "docket": "S.C. No. 211 of 2026",
+      "kind": "Criminal · Theft (BNS s.303)",
+      "plaintiff": "The State (through Indiranagar Police Station)",
+      "defendant": "Kiran Shetty",
+      "sides": {
+        "plaintiff": "Prosecution",
+        "defendant": "Defence"
+      },
+      "verdicts": [
+        "Accused convicted",
+        "Accused acquitted"
+      ],
+      "standard": "proof beyond reasonable doubt",
+      "summary": "Kiran Shetty, 29, is charged with theft of a MacBook Pro worth ₹1,85,000 from a co-working space in Nagarapur. The laptop belonged to Pooja Nayak, a designer at a start-up there. Police recovered it from Shetty's backpack two days later. Shetty says a colleague of the complainant asked him to carry it to their office downstairs and he forgot to hand it over.",
+      "facts": [
+        "The laptop went missing from Desk 41 on 9 June 2026 between 6:00 and 6:30 p.m.",
+        "Co-working CCTV shows Shetty leaving the third floor at 6:12 p.m. carrying a grey laptop sleeve.",
+        "The laptop was recovered from Shetty's backpack on 11 June 2026 under a seizure mahazar.",
+        "Shetty is a member of the same co-working space and had no previous complaints against him.",
+        "The complainant's colleague, Rahul, has left the country and was not examined."
+      ],
+      "evidence": [
+        "Ex. P1: Complaint dated 10 June 2026",
+        "Ex. P2: CCTV footage with certificate of electronic record",
+        "Ex. P3: Seizure mahazar dated 11 June 2026",
+        "Ex. D1: WhatsApp message from Rahul to the accused, 9 June 2026, 6:05 p.m."
+      ],
+      "plaintiff_theory": "Shetty walked away with a laptop that was not his and kept it for two days without returning it or telling anyone. Keeping someone else's property out of their possession without consent, with intent to cause wrongful loss, is theft. The 'Rahul' story is convenient because Rahul cannot be examined.",
+      "defense_theory": "There was no dishonest intention. Rahul, the complainant's own colleague, messaged Shetty to carry the laptop downstairs; Ex. D1 proves it. Shetty forgot about it, as anyone might. Theft requires dishonest intention, and the prosecution has not proved it beyond reasonable doubt.",
+      "elements": "The prosecution must prove that the accused moved movable property out of the complainant's possession without her consent, and that he did so with dishonest intention, that is, intending wrongful gain to himself or wrongful loss to her.",
+      "next_step": "If convicted, the matter is posted for hearing on sentence; if acquitted, the accused is set at liberty and his bail bond stands cancelled.",
+      "authorities": [
+        "in-bns-303",
+        "in-dishonestly",
+        "in-iea-101",
+        "in-reasonable-doubt",
+        "in-iea-60",
+        "in-iea-142",
+        "in-iea-143",
+        "in-iea-65b"
+      ],
+      "plaintiff_witness": {
+        "name": "Pooja Nayak",
+        "label": "PW-1",
+        "role": "the complainant, a product designer",
+        "knowledge": "You left your laptop on Desk 41 at about 6:00 p.m. to take a call and it was gone at 6:30. You did not authorise anyone to move it. You do not know whether your colleague Rahul asked anyone to carry it; Rahul left for Dubai on 12 June. You filed the complaint the next morning.",
+        "testimony": "I left my laptop on Desk 41 at about six to take a call on the terrace. When I came back at six-thirty it was gone. I did not give anyone permission to take it. I lodged the complaint the next morning, and the police later recovered it from the accused's bag.",
+        "weakness": "You never asked Rahul, before he left, whether he had asked someone to carry the laptop.",
+        "weakness_q": "you never once asked Rahul whether he had sent someone for the laptop?",
+        "admission": "No, I never asked Rahul before he left whether he had sent someone for the laptop.",
+        "admitted": "she never asked Rahul whether he had sent someone for the laptop"
+      },
+      "defense_witness": {
+        "name": "Kiran Shetty",
+        "label": "DW-1",
+        "role": "the accused, a freelance developer",
+        "knowledge": "At 6:05 p.m. Rahul messaged you on WhatsApp: 'Bro, can you bring Pooja's laptop down to 2nd floor? She's on a call.' You picked it up but got a call from your mother about a hospital visit and left in a hurry, forgetting it was in your bag. You did not open or use the laptop. You did not contact anyone about it for two days.",
+        "testimony": "At five past six Rahul messaged me asking me to carry Pooja's laptop down to the second floor. I picked it up, but my mother called about a hospital visit for my father and I rushed out. I honestly forgot it was in my backpack. I never opened it or used it.",
+        "weakness": "For two full days you neither returned the laptop nor told anyone you had it.",
+        "weakness_q": "for two whole days you kept the laptop and told nobody?",
+        "admission": "Yes, I had the laptop for two days and did not tell anyone.",
+        "admitted": "he kept the laptop for two days and told nobody"
+      }
+    },
+    {
+      "id": "rao-v-quickmove",
+      "system": "india",
+      "title": "Ananya Rao v. QuickMove Packers & Movers Pvt. Ltd.",
+      "docket": "O.S. No. 512 of 2026",
+      "kind": "Civil · Damages for breach of contract",
+      "plaintiff": "Ananya Rao",
+      "defendant": "QuickMove Packers & Movers Pvt. Ltd.",
+      "sides": {
+        "plaintiff": "Plaintiff",
+        "defendant": "Defendant"
+      },
+      "verdicts": [
+        "Suit decreed",
+        "Suit dismissed"
+      ],
+      "standard": "a preponderance of probabilities",
+      "summary": "Ananya Rao hired QuickMove to shift her household from Hyderabad to Nagarapur. On delivery, a 65-inch television and a glass dining table were broken. She claims ₹2,40,000 as damages. QuickMove relies on a clause capping its liability at ₹5,000 per item unless transit insurance was purchased, and says the television was packed by Ms. Rao herself.",
+      "facts": [
+        "The agreement dated 2 April 2026 contains clause 9: liability limited to ₹5,000 per item unless transit insurance is purchased.",
+        "Ms. Rao did not purchase transit insurance.",
+        "The goods were loaded on 4 April and delivered on 7 April 2026.",
+        "The delivery receipt records 'TV carton dented' and is signed by Ms. Rao.",
+        "The dining table was packed by QuickMove's staff."
+      ],
+      "evidence": [
+        "Ex. P1: Agreement dated 2 April 2026 with clause 9",
+        "Ex. P2: Photographs of damaged goods",
+        "Ex. P3: Invoices for the television and dining table",
+        "Ex. D1: Delivery receipt with remark 'TV carton dented'",
+        "Ex. D2: Packing list showing 'TV: self-packed by customer'"
+      ],
+      "plaintiff_theory": "QuickMove was a bailee for reward and was bound to take the care a prudent person takes of their own goods. Broken glass and a crushed television show it did not. Clause 9 is a printed standard term never explained to her, and it cannot protect QuickMove's own negligence.",
+      "defense_theory": "Ms. Rao chose not to buy transit insurance and agreed to clause 9 in writing. She packed the television herself, as the packing list records. QuickMove took reasonable care; at most, liability is capped at ₹5,000 per item.",
+      "elements": "The plaintiff must prove the contract, the breach of the defendant's duty of care as a bailee, the loss caused by that breach, and the amount of compensation, and the court must decide whether clause 9 limits the liability.",
+      "next_step": "A decree will be drawn up accordingly, with costs to follow the event.",
+      "authorities": [
+        "in-ica-73",
+        "in-ica-151",
+        "in-ica-152",
+        "in-cpa-deficiency",
+        "in-iea-101",
+        "in-preponderance",
+        "in-iea-142",
+        "in-iea-60"
+      ],
+      "plaintiff_witness": {
+        "name": "Ananya Rao",
+        "label": "PW-1",
+        "role": "the plaintiff, a software engineer",
+        "knowledge": "QuickMove's salesperson filled in the agreement on a tablet and asked you to sign; nobody explained clause 9 or offered insurance clearly. You packed the television in its original box with thermocol because you had it. The dining table glass was packed by QuickMove staff using only bubble wrap, no wooden crate. You signed the delivery receipt late at night because the crew were in a hurry.",
+        "testimony": "QuickMove's salesperson filled in the agreement on a tablet and I signed where he showed me; no one explained a liability cap. Their staff wrapped the glass table top in only bubble wrap, no crate. When the truck arrived the table glass was shattered and the TV screen was cracked. The bill to replace both is two lakh forty thousand rupees.",
+        "weakness": "You packed the television yourself, and you signed the delivery receipt without writing any objection beyond 'TV carton dented'.",
+        "weakness_q": "you packed the television yourself, didn't you?",
+        "admission": "Yes, I packed the television myself, and I only wrote 'TV carton dented' on the receipt.",
+        "admitted": "she packed the television herself and noted only 'TV carton dented' on the receipt"
+      },
+      "defense_witness": {
+        "name": "Joseph D'Souza",
+        "label": "DW-1",
+        "role": "QuickMove's operations manager",
+        "knowledge": "Customers are offered transit insurance at 3% of declared value; Ms. Rao declined. The TV was self-packed as the packing list shows. Your crew used bubble wrap and corner guards for the glass table; wooden crating is a paid add-on she did not choose. The truck braked hard near Kurnool to avoid a collision.",
+        "testimony": "We offered transit insurance at three percent of declared value and Ms. Rao declined. The television was packed by her, as our packing list records. Our crew wrapped the table glass with bubble wrap and corner guards; wooden crating is a paid add-on she did not select. We followed our standard procedure.",
+        "weakness": "The truck braked hard near Kurnool, and the glass table top was not crated even though your own manual recommends crating for glass over one metre.",
+        "weakness_q": "your own manual recommends a wooden crate for glass over one metre, and this table had none?",
+        "admission": "Our manual does recommend crating for glass over one metre, and this table was not crated. The truck also braked hard near Kurnool.",
+        "admitted": "the glass table was not crated although their own manual recommends it, and the truck braked hard near Kurnool"
       }
     }
-  ]
+  ],
+  "micro": {
+    "question": {
+      "max_words": 60,
+      "instruction": "{{exam.label}} of {{witness.name}}, question {{exam.round}} of at most {{exam.max_rounds}}. Ask exactly ONE question. {{exam.style}} If you have nothing further to ask, say only: \"No further questions, {{system.address}}.\""
+    },
+    "answer": {
+      "max_words": 90,
+      "instruction": "Answer the question {{examiner.name}} just asked you, in the first person, truthfully, from your own memory. Answer only that question."
+    },
+    "objection_check": {
+      "max_words": 40,
+      "instruction": "{{examiner.name}} just asked {{witness.name}}: \"{{exam.last_question}}\". You are opposing counsel. Object only if there is a genuine, specific ground ({{system.objection_grounds}}); most questions are proper and you should not object to them. If you object, reply with exactly one line in the form OBJECTION: <ground> - <one-sentence reason>. Otherwise reply with exactly: NO OBJECTION"
+    },
+    "ruling": {
+      "max_words": 50,
+      "instruction": "{{opponent.name}} objected to the question \"{{exam.last_question}}\" on this basis: \"{{exam.objection}}\". Rule on the objection. Begin with exactly SUSTAINED or OVERRULED, then give a one-sentence reason."
+    },
+    "rephrase": {
+      "max_words": 60,
+      "instruction": "The objection to your last question was sustained. Ask ONE rephrased question that cures the problem."
+    }
+  },
+  "exam_kinds": {
+    "direct": {
+      "label": "Direct examination",
+      "style": "Use open, non-leading questions (who, what, when, describe, explain)."
+    },
+    "cross": {
+      "label": "Cross-examination",
+      "style": "Use short leading questions that suggest the answer and test the weaknesses in the witness's account."
+    },
+    "chief": {
+      "label": "Examination-in-chief",
+      "style": "Leading questions are not permitted. Use open questions that let the witness prove the facts in issue."
+    }
+  },
+  "systems": {
+    "us": {
+      "label": "United States · jury trial",
+      "court": {
+        "name": "Superior Court of Harbor County",
+        "courtroom": "Department 12"
+      },
+      "address": "Your Honor",
+      "has_jury": true,
+      "verdict_eyebrow": "THE JURY FINDS",
+      "conventions": "Address the judge as \"Your Honor\". A jury of six decides the facts; the judge rules on the law and on objections.",
+      "objection_grounds": "leading question on direct examination, hearsay, relevance, speculation or lack of personal knowledge, argumentative, compound question, asked and answered",
+      "roles": {},
+      "procedure": [
+        {
+          "id": "call",
+          "phase": "Calling of the case",
+          "speaker": "clerk",
+          "max_words": 60,
+          "instruction": "Call the court to order: ask all to rise, announce the court in session with {{roles.judge.name}} presiding, and call the case by its title and number.",
+          "mock": "All rise. The {{system.court.name}}, {{system.court.courtroom}}, is now in session, the {{roles.judge.name}} presiding. Calling case number {{case.docket}}, {{case.title}}. Please be seated and come to order."
+        },
+        {
+          "id": "open_court",
+          "phase": "Opening of proceedings",
+          "speaker": "judge",
+          "max_words": 120,
+          "instruction": "Open the proceedings. Confirm counsel are present, describe in neutral terms what the jury must decide, explain the order of the trial, and invite the {{sides.plaintiff}}'s opening statement.",
+          "mock": "Good morning. Counsel, please note your appearances for the record. Members of the jury, in this matter {{case.plaintiff}} brings claims against {{case.defendant}}. You will hear opening statements, then witnesses for each side, then closing arguments, and finally my instructions on the law. The {{sides.plaintiff}} carries the burden of proof, which here is {{case.standard}}. {{roles.plaintiff_counsel.name}}, you may open."
+        },
+        {
+          "id": "p_open",
+          "phase": "Opening statement",
+          "speaker": "plaintiff_counsel",
+          "max_words": 160,
+          "instruction": "Deliver your opening statement to the jury. Preview your theory of the case and what the evidence will show. Do not argue the law yet.",
+          "mock": "Thank you, Your Honor. Members of the jury, this case is about responsibility. {{case.plaintiff_theory}} You will see {{case.evidence.0}}, and you will hear from {{case.plaintiff_witness.name}} in their own words. At the end, we will ask you to return a verdict: {{case.verdicts.0}}."
+        },
+        {
+          "id": "d_open",
+          "phase": "Opening statement",
+          "speaker": "defense_counsel",
+          "max_words": 160,
+          "instruction": "Deliver your opening statement to the jury. Preview the defense theory, and remind the jury that the {{sides.plaintiff}} carries the burden of proof.",
+          "mock": "Members of the jury, there are two sides to every story, and you have only heard one. {{case.defense_theory}} Remember that the {{sides.plaintiff}} has to prove this case by {{case.standard}}. When you hear all the evidence, including from {{case.defense_witness.name}}, you will see why the right verdict is {{case.verdicts.1}}."
+        },
+        {
+          "id": "pw_direct",
+          "type": "exam",
+          "kind": "direct",
+          "examiner": "plaintiff_counsel",
+          "witness": "plaintiff_witness",
+          "opponent": "defense_counsel",
+          "max_rounds": 3,
+          "mock": {
+            "questions": [
+              "Please tell the court who you are and how you are connected to this case.",
+              "In your own words, what happened, and what followed?"
+            ],
+            "answers": [
+              "My name is {{case.plaintiff_witness.name}}; I am {{case.plaintiff_witness.role}}.",
+              "{{case.plaintiff_witness.testimony}}"
+            ]
+          },
+          "phase": "Direct examination of {{case.plaintiff_witness.name}}"
+        },
+        {
+          "id": "pw_cross",
+          "type": "exam",
+          "kind": "cross",
+          "examiner": "defense_counsel",
+          "witness": "plaintiff_witness",
+          "opponent": "plaintiff_counsel",
+          "max_rounds": 3,
+          "mock": {
+            "questions": [
+              "Isn't it true that {{case.plaintiff_witness.weakness_q}}"
+            ],
+            "answers": [
+              "{{case.plaintiff_witness.admission}} But that does not change what I have told the court."
+            ],
+            "objection": {
+              "round": 1,
+              "text": "OBJECTION: Argumentative - counsel is arguing with the witness rather than asking a question.",
+              "ruling": "Overruled. The question is proper in cross-examination; the witness may answer.",
+              "sustained": false
+            }
+          },
+          "phase": "Cross-examination of {{case.plaintiff_witness.name}}"
+        },
+        {
+          "id": "dw_direct",
+          "type": "exam",
+          "kind": "direct",
+          "examiner": "defense_counsel",
+          "witness": "defense_witness",
+          "opponent": "plaintiff_counsel",
+          "max_rounds": 3,
+          "mock": {
+            "questions": [
+              "Please tell the court who you are and how you are connected to this case.",
+              "In your own words, what happened, and what followed?"
+            ],
+            "answers": [
+              "My name is {{case.defense_witness.name}}; I am {{case.defense_witness.role}}.",
+              "{{case.defense_witness.testimony}}"
+            ]
+          },
+          "phase": "Direct examination of {{case.defense_witness.name}}"
+        },
+        {
+          "id": "dw_cross",
+          "type": "exam",
+          "kind": "cross",
+          "examiner": "plaintiff_counsel",
+          "witness": "defense_witness",
+          "opponent": "defense_counsel",
+          "max_rounds": 3,
+          "mock": {
+            "questions": [
+              "Isn't it true that {{case.defense_witness.weakness_q}}"
+            ],
+            "answers": [
+              "{{case.defense_witness.admission}} But that does not change what I have told the court."
+            ],
+            "objection": {
+              "round": 1,
+              "text": "OBJECTION: Compound question - counsel is asking two things at once.",
+              "ruling": "Sustained. One question at a time, counsel.",
+              "sustained": true,
+              "rephrase": "I'll rephrase. Is it correct that {{case.defense_witness.weakness_q}}"
+            }
+          },
+          "phase": "Cross-examination of {{case.defense_witness.name}}"
+        },
+        {
+          "id": "p_close",
+          "phase": "Closing argument",
+          "speaker": "plaintiff_counsel",
+          "max_words": 170,
+          "instruction": "Deliver your closing argument. Tie the testimony and exhibits to each element you must prove, answer the defense's best point, and ask for your verdict.",
+          "mock": "Members of the jury, you heard {{case.plaintiff_witness.name}}, and you heard the other side's own witness concede that {{case.defense_witness.admitted}}. That admission matters. {{case.plaintiff_theory}} The evidence meets the standard of {{case.standard}}. We ask you to return a verdict {{case.verdicts.0}}."
+        },
+        {
+          "id": "d_close",
+          "phase": "Closing argument",
+          "speaker": "defense_counsel",
+          "max_words": 170,
+          "instruction": "Deliver your closing argument. Show where the {{sides.plaintiff}}'s proof falls short of the standard, use admissions from cross-examination, and ask for your verdict.",
+          "mock": "The {{sides.plaintiff}}'s own witness admitted that {{case.plaintiff_witness.admitted}}. That is not a small detail. {{case.defense_theory}} If you have real doubts about whether the {{sides.plaintiff}} met the standard of {{case.standard}}, your duty is clear: {{case.verdicts.1}}."
+        },
+        {
+          "id": "instruct",
+          "phase": "Jury instructions",
+          "speaker": "judge",
+          "max_words": 160,
+          "instruction": "Instruct the jury. Explain the standard of proof ({{case.standard}}), the main elements they must find, that statements by counsel are not evidence, and that the verdict options are {{case.verdicts|or}}.",
+          "mock": "Members of the jury, you must decide this case only on the evidence: the testimony and the exhibits. What the lawyers said is not evidence. The {{sides.plaintiff}} must prove its case by {{case.standard}}. {{case.elements}} Your verdict will be either {{case.verdicts|or}}. You may now retire to deliberate."
+        },
+        {
+          "id": "deliberate",
+          "phase": "Deliberation & verdict",
+          "speaker": "jury",
+          "max_words": 170,
+          "instruction": "Report to the court on behalf of the jury of six. Briefly summarise the strongest point the jurors found for each side, mention any disagreement, and state the final vote. End with a final line in exactly this form: VERDICT: <one of {{case.verdicts|or}}>",
+          "mock": "Your Honor, the jury has reached a verdict. Jurors gave weight to the testimony of {{case.plaintiff_witness.name}}, and also to the admission that {{case.defense_witness.admitted}}. Some jurors were concerned that {{case.plaintiff_witness.admitted}}. After discussion, the vote was {{mock.vote}}.\nVERDICT: {{mock.verdict}}",
+          "verdict": true
+        },
+        {
+          "id": "judgment",
+          "phase": "Judgment",
+          "speaker": "judge",
+          "max_words": 110,
+          "instruction": "Receive the jury's verdict, thank the jurors, enter judgment accordingly, state the next procedural step, and adjourn the court.",
+          "mock": "Thank you, members of the jury, for your careful service. The verdict, {{mock.verdict}}, will be entered as the judgment of this court. {{case.next_step}} This court is adjourned."
+        }
+      ]
+    },
+    "india": {
+      "label": "India · bench trial",
+      "court": {
+        "name": "Court of the Principal District Judge, Nagarapur",
+        "courtroom": "Court Hall 3"
+      },
+      "address": "Your Honour",
+      "has_jury": false,
+      "verdict_eyebrow": "THE COURT HOLDS",
+      "conventions": "This is an Indian bench trial: there is no jury and the judge decides both facts and law in a reasoned judgment. Address the judge as \"Your Honour\"; advocates refer to each other as \"my learned friend\". Use Indian legal English and Indian law only.",
+      "objection_grounds": "leading question in examination-in-chief, hearsay (oral evidence must be direct), question irrelevant to the facts in issue, indecent or scandalous question, question intended to insult or annoy, misleading question",
+      "roles": {
+        "judge": {
+          "name": "Smt. Kavitha Menon",
+          "title": "Principal District Judge",
+          "label": "THE COURT",
+          "look": {
+            "skin": "#b9835c",
+            "hair": "#1d1512",
+            "hairStyle": "bun",
+            "outfit": "#121316",
+            "accent": "#f4f4f1",
+            "glasses": true,
+            "bands": true
+          }
+        },
+        "clerk": {
+          "name": "Suresh Babu",
+          "title": "Bench Clerk",
+          "label": "BENCH CLERK",
+          "look": {
+            "skin": "#9c6a48",
+            "hair": "#1c1a18",
+            "hairStyle": "crop",
+            "outfit": "#e8e4da",
+            "accent": "#d9d4c8",
+            "prop": "papers"
+          }
+        },
+        "plaintiff_counsel": {
+          "name": "Adv. Nandini Iyer",
+          "label": "ADV. IYER",
+          "look": {
+            "skin": "#a8714f",
+            "hair": "#16100c",
+            "hairStyle": "long",
+            "outfit": "#141518",
+            "accent": "#f4f4f1",
+            "bands": true
+          }
+        },
+        "defense_counsel": {
+          "name": "Adv. Vikram Sethi",
+          "label": "ADV. SETHI",
+          "look": {
+            "skin": "#c08a64",
+            "hair": "#141010",
+            "hairStyle": "short",
+            "outfit": "#141518",
+            "accent": "#f4f4f1",
+            "bands": true,
+            "glasses": true
+          }
+        }
+      },
+      "procedure": [
+        {
+          "id": "call",
+          "phase": "Calling of the case",
+          "speaker": "clerk",
+          "max_words": 50,
+          "instruction": "Call the matter: announce the item number, the case number and the cause title, and call the parties and their advocates.",
+          "mock": "Item number 14. Parties in {{case.docket}}, {{case.title}}, and their advocates are called."
+        },
+        {
+          "id": "open_court",
+          "phase": "Opening of proceedings",
+          "speaker": "judge",
+          "max_words": 110,
+          "instruction": "Note the appearances, frame the points for determination in neutral terms, state who bears the burden of proof and the standard ({{case.standard}}), and call upon the {{sides.plaintiff}} to open its case.",
+          "mock": "Appearances are noted. The point for determination is whether {{case.plaintiff}} has proved its case against {{case.defendant}}, and the burden lies on the {{sides.plaintiff}}, the standard being {{case.standard}}. Learned counsel for the {{sides.plaintiff}} may open the case."
+        },
+        {
+          "id": "p_open",
+          "phase": "Opening of the case",
+          "speaker": "plaintiff_counsel",
+          "max_words": 140,
+          "instruction": "Briefly open the case for the {{sides.plaintiff}}: state the charge or claim, the facts you will prove, and the evidence you will lead. Address the court as {{system.address}}.",
+          "mock": "{{system.address}}, the case of the {{sides.plaintiff}} is short. {{case.plaintiff_theory}} We will examine {{case.plaintiff_witness.name}} and rely on {{case.evidence.0}}."
+        },
+        {
+          "id": "pw_chief",
+          "type": "exam",
+          "kind": "chief",
+          "examiner": "plaintiff_counsel",
+          "witness": "plaintiff_witness",
+          "opponent": "defense_counsel",
+          "max_rounds": 3,
+          "mock": {
+            "questions": [
+              "Please tell the court who you are and how you are connected to this case.",
+              "In your own words, what happened, and what followed?"
+            ],
+            "answers": [
+              "My name is {{case.plaintiff_witness.name}}; I am {{case.plaintiff_witness.role}}.",
+              "{{case.plaintiff_witness.testimony}}"
+            ]
+          },
+          "phase": "Examination-in-chief of {{case.plaintiff_witness.name}}"
+        },
+        {
+          "id": "pw_cross",
+          "type": "exam",
+          "kind": "cross",
+          "examiner": "defense_counsel",
+          "witness": "plaintiff_witness",
+          "opponent": "plaintiff_counsel",
+          "max_rounds": 3,
+          "mock": {
+            "questions": [
+              "Isn't it true that {{case.plaintiff_witness.weakness_q}}"
+            ],
+            "answers": [
+              "{{case.plaintiff_witness.admission}} But that does not change what I have told the court."
+            ],
+            "objection": {
+              "round": 1,
+              "text": "OBJECTION: Argumentative - counsel is arguing with the witness rather than asking a question.",
+              "ruling": "Overruled. The question is proper in cross-examination; the witness may answer.",
+              "sustained": false
+            }
+          },
+          "phase": "Cross-examination of {{case.plaintiff_witness.name}}"
+        },
+        {
+          "id": "dw_chief",
+          "type": "exam",
+          "kind": "chief",
+          "examiner": "defense_counsel",
+          "witness": "defense_witness",
+          "opponent": "plaintiff_counsel",
+          "max_rounds": 3,
+          "mock": {
+            "questions": [
+              "Please tell the court who you are and how you are connected to this case.",
+              "In your own words, what happened, and what followed?"
+            ],
+            "answers": [
+              "My name is {{case.defense_witness.name}}; I am {{case.defense_witness.role}}.",
+              "{{case.defense_witness.testimony}}"
+            ]
+          },
+          "phase": "Examination-in-chief of {{case.defense_witness.name}}"
+        },
+        {
+          "id": "dw_cross",
+          "type": "exam",
+          "kind": "cross",
+          "examiner": "plaintiff_counsel",
+          "witness": "defense_witness",
+          "opponent": "defense_counsel",
+          "max_rounds": 3,
+          "mock": {
+            "questions": [
+              "Isn't it true that {{case.defense_witness.weakness_q}}"
+            ],
+            "answers": [
+              "{{case.defense_witness.admission}} But that does not change what I have told the court."
+            ],
+            "objection": {
+              "round": 1,
+              "text": "OBJECTION: Compound question - counsel is asking two things at once.",
+              "ruling": "Sustained. One question at a time, counsel.",
+              "sustained": true,
+              "rephrase": "I'll rephrase. Is it correct that {{case.defense_witness.weakness_q}}"
+            }
+          },
+          "phase": "Cross-examination of {{case.defense_witness.name}}"
+        },
+        {
+          "id": "p_args",
+          "phase": "Final arguments",
+          "speaker": "plaintiff_counsel",
+          "max_words": 180,
+          "instruction": "Make your final arguments: take the court through the evidence on each point for determination, rely on the authorities provided, and state the relief you seek.",
+          "mock": "{{system.address}}, the evidence of {{case.plaintiff_witness.name}} stands unshaken, and the defence witness admitted that {{case.defense_witness.admitted}}. {{case.plaintiff_theory}} The {{sides.plaintiff}} has discharged its burden. We pray for: {{case.verdicts.0}}."
+        },
+        {
+          "id": "d_args",
+          "phase": "Final arguments",
+          "speaker": "defense_counsel",
+          "max_words": 180,
+          "instruction": "Make your final arguments for the {{sides.defendant}}: show where the {{sides.plaintiff}}'s evidence falls short of the standard, use admissions from cross-examination, rely on the authorities provided, and state the order you seek.",
+          "mock": "{{system.address}}, the {{sides.plaintiff}}'s own witness admitted that {{case.plaintiff_witness.admitted}}. {{case.defense_theory}} The burden has not been discharged. The proper order is: {{case.verdicts.1}}."
+        },
+        {
+          "id": "judgment",
+          "phase": "Judgment",
+          "speaker": "judge",
+          "max_words": 230,
+          "verdict": true,
+          "instruction": "Pronounce the judgment. Briefly summarise the evidence, decide each point for determination with reasons, apply the authorities provided (cite them exactly), and state the operative order. End with a final line in exactly this form: VERDICT: <one of {{case.verdicts|or}}>",
+          "mock": "I have heard both sides and considered the evidence. The testimony of {{case.plaintiff_witness.name}} was consistent in chief, but in cross-examination it emerged that {{case.plaintiff_witness.admitted}}. Against this, the defence witness admitted that {{case.defense_witness.admitted}}. Applying {{authority_cites.0}}, and weighing the evidence on the standard of {{case.standard}}, the point is answered accordingly. {{case.next_step}}\nVERDICT: {{mock.verdict}}"
+        }
+      ]
+    }
+  }
 }

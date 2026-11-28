@@ -13,12 +13,20 @@ export function Character({ look, speaking = false, robe = false }: { look: Look
       {speaking && <ellipse className="halo" cx="0" cy="18" rx="46" ry="52" fill="url(#halo)" />}
       {look.hairStyle === 'long' && <path d="M-17,4 L-19,30 L19,30 L17,4Z" fill={look.hair} />}
       <path d="M-34,78 C-34,38 -23,23 0,23 C23,23 34,38 34,78Z" fill={look.outfit} />
-      {robe ? (
+      {look.bands ? (
+        <>
+          <path d="M-9,23 L0,34 L9,23Z" fill={look.accent} />
+          <rect x="-3.6" y="27" width="3" height="13" rx="0.8" fill="#fbfbf8" />
+          <rect x="0.6" y="27" width="3" height="13" rx="0.8" fill="#fbfbf8" />
+        </>
+      ) : robe ? (
         <path d="M-8,22 L0,36 L8,22 L5,40 L0,44 L-5,40Z" fill={look.accent} />
       ) : (
         <>
           <path d="M-10,23 L0,42 L10,23Z" fill={look.accent} />
-          <path d="M-2.5,27 L2.5,27 L3.5,40 L0,45 L-3.5,40Z" fill="#00000040" />
+          <path d="M-2.3,26 L2.3,26 L3.2,41 L0,46 L-3.2,41Z" fill={look.tie || '#00000040'} />
+          {look.tie && <path d="M-10,23 L-3,38 L-6,24Z M10,23 L3,38 L6,24Z" fill="#00000030" />}
+          {look.pocket && <path d="M-24,37 L-17,37 L-19,33 L-21,35.5 L-22.5,33Z" fill="#f4f1ea" />}
         </>
       )}
       <rect x="-5.5" y="12" width="11" height="13" rx="3" fill={look.skin} />
