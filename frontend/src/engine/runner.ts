@@ -2,7 +2,7 @@
 import { systemOf } from '../config';
 import type { CaseFile, CourtConfig, Role, RoleOverride, Step, TrialEvent, Turn, TurnKind } from '../types';
 import {
-  baseContext, buildPrompts, checkCitations, endsExam, examExtra, examMock, ExamState, isSustained, parseObjection,
+  baseContext, buildPrompts, checkCitations, endsExam, examExtra, examMock, ExamState, isSustained, microTemplate, parseObjection,
   parseVerdict, render, resolveRoles, Tpl,
 } from './template';
 
@@ -70,7 +70,7 @@ export async function runLocalTrial(o: RunOptions): Promise<string | null> {
       const st: ExamState = { round: 1, last_question: '', objection: '' };
       const rounds = Math.min(step.max_rounds || 3, o.maxRounds || 99);
       const micro = (name: string, speaker: string, kind: TurnKind, silent = false) =>
-        say(speaker, step, { ...cfg.micro[name], phase }, kind, {
+        say(speaker, step, { ...microTemplate(cfg, system, name), phase }, kind, {
           micro: name, exam: { ...st }, extra: examExtra(cfg, step, roles, st), mock: examMock(step, name, st.round), onStand: w, silent,
         });
       for (let r = 1; r <= rounds; r++) {
@@ -79,7 +79,7 @@ export async function runLocalTrial(o: RunOptions): Promise<string | null> {
         if (!q) return null;
         if (endsExam(q.text)) break;
         st.last_question = q.text;
-        if (o.objections !== false) {
+        if (o.objections !== false && system.objections !== false) {
           const chk = await micro('objection_check', step.opponent!, 'objection', true);
           if (!chk) return null;
           const objection = parseObjection(chk.text, system.address);
@@ -104,7 +104,8 @@ export async function runLocalTrial(o: RunOptions): Promise<string | null> {
         push(step.examiner!, step, phase, 'question', `No further questions, ${system.address}.`, {}, w);
       }
     } else {
-      const t = await say(step.speaker!, step, { instruction: step.instruction!, mock: step.mock, max_words: step.max_words, phase }, 'speech');
+      const t = await say(step.speaker!, step, { instruction: step.instruction!, mock: step.mock, max_words: step.max_words, phase }, 'speech',
+        { onStand: step.on_stand ?? null });
       if (!t) return null;
       if (step.verdict) {
         verdict = parseVerdict(t.text, caseFile.verdicts);

@@ -1,6 +1,6 @@
-# Multi-Agent Courtroom Simulator
+# Multi-Agent Courtroom & Debate Simulator
 
-A multi-agent framework that simulates a trial. Every participant in the courtroom
+A multi-agent framework that simulates a trial, or a formal debate. Every participant in the courtroom
 is its own agent with its own persona, its own private knowledge, and **its own model
 configuration**, so each role can later be backed by a separately trained model.
 
@@ -21,6 +21,13 @@ Two legal systems are built in:
 - **India** (bench trial, no jury): calling of the case → opening of the case → examination-in-chief and
   cross-examination → final arguments → a reasoned judgment by the judge. Advocates wear bands, the court is
   addressed as "Your Honour", and the law is Indian (BNS, Evidence Act / BSA, Contract Act).
+
+A third format, **Debate** (Oxford-style), runs on the same engine with the roles recast: the timekeeper opens,
+the Chair (moderator) introduces the motion, each team's lead speaker gives an opening speech, each team's expert
+gives evidence and faces **crossfire** from the other team's lead, both teams close (the Proposition has the last
+word), and a panel of three adjudicators decides whether the motion carries or falls. Debates use their own prompts
+(no courtroom language, no legal citations, no objections), and each team's case stays private to that team.
+Three motions ship with it (smartphones in schools, AI and jobs, board exams in India) and visitors can table their own.
 
 Examinations run question by question. After each question the opposing counsel may object, the judge rules
 (sustained or overruled), a sustained objection forces a rephrase, and the examiner ends with "No further questions".
@@ -54,7 +61,7 @@ tests/                  pytest suite (runs fully offline with the mock provider)
 ## Run it
 
 ```bash
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 cd frontend && npm install && npm run build && cd ..
 uvicorn backend.main:app --port 8000      # open http://localhost:8000
 ```
@@ -80,12 +87,37 @@ UI and API under `/courtroom`. The portfolio (U-Harshitha/Portfolio) proxies
 On the server every role runs on `COURT_PROVIDER` (Groq by default) and the role's tier picks its model:
 judge `COURT_MODEL_COMPLEX`, counsel and jury `COURT_MODEL_DEFAULT`, witnesses and clerk `COURT_MODEL_QUICK`.
 In server mode the browser drives the trial one turn at a time (`POST /api/turn`), so no single request
-runs long enough to hit a proxy timeout. The free Render plan sleeps when idle, so the first visit takes
-about 30 seconds to wake it.
+runs long enough to hit a proxy timeout. The free Render plan sleeps when idle, so the first visit after a
+quiet spell takes about 30 to 60 seconds to wake it.
 
-API: `GET /api/config`, `GET /api/providers`, `POST /api/turn`, `POST /api/analyze`, `POST /api/trial`, `POST /api/trial/stream` (SSE),
-`GET /api/trials`, `GET /api/trials/{id}`. A trial request can name a sample `case_id` or send a full
-custom `case`, plus per-role overrides:
+### Production settings
+
+| Variable | Default | What it does |
+|---|---|---|
+| `COURT_PUBLIC` | on when `COURT_BASE_PATH` is set | Visitors cannot choose a role's model, provider or endpoint; `/api/trial*`, `/api/trials*` and the API docs are off; rate limits apply; provider errors are reduced to a short reason. |
+| `COURT_RATE_PER_MIN` / `COURT_RATE_PER_DAY` | 45 / 1200 when public (render.yaml: 40 / 400) | Live model calls per visitor. Over the limit the API answers 429 and the UI keeps the trial going on scripted lines, with a notice. |
+| `COURT_DAILY_CAP` | 12000 when public (render.yaml: 2000) | Live model calls per day across all visitors, to protect the Groq quota. |
+| `COURT_CORS_ORIGINS` | `*` | Origins allowed to call the API cross-site. The portfolio proxies same-origin, so this only matters for other sites. |
+| `COURT_MODEL_TIMEOUT` | 40 | Seconds to wait for one model reply. Rate-limited or failing calls are retried once, then the turn falls back to a scripted line. |
+
+Other safeguards: custom cases and motions are normalised with length caps before they reach a prompt;
+role persona text is capped at 800 characters; security headers on every response; fingerprinted assets are
+cached for a year and `index.html` is never cached; one log line per turn (no transcript text) for monitoring.
+
+### Launch checklist
+
+1. In Render, check the service's Environment has `COURT_PUBLIC=1` and the rate-limit variables from `render.yaml`
+   (Blueprint → Sync if they are missing) and that `GROQ_API_KEY` is set.
+2. Open `https://multi-agent-courtroom.onrender.com/courtroom/api/health`: it should show `"public": true` and
+   `"models_ready": true`.
+3. Open `https://harshitha-upadhyayula.vercel.app/courtroom`, pick **Hosted models (live)**, run one trial and one
+   debate. Lines marked "fallback" mean a model call failed (usually the Groq quota); the trial still finishes.
+4. To avoid cold starts on launch day, open the health URL a minute before sharing the link, or point an uptime
+   monitor at it. Render's free plan gives 750 instance hours a month shared across all free services.
+
+API: `GET /api/health`, `GET /api/config`, `GET /api/providers`, `POST /api/turn`, `POST /api/analyze`, and, when not
+public, `POST /api/trial`, `POST /api/trial/stream` (SSE), `GET /api/trials`, `GET /api/trials/{id}`. A request can name
+a sample `case_id` or send a full custom `case`, plus per-role overrides (models only when not public):
 
 ```json
 {"case_id": "state-v-okafor",
@@ -94,7 +126,7 @@ custom `case`, plus per-role overrides:
                                          "base_url": "http://localhost:8001/v1"}}}}
 ```
 
-Tests: `python -m pytest -q`
+Tests: `pip install -r requirements-dev.txt && python -m pytest -q`
 
 ## Roadmap: separately trained models per role
 

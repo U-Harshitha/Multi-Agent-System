@@ -10,7 +10,8 @@ services:
     runtime: python
     plan: free
     buildCommand: pip install -r requirements.txt && cd frontend && npm ci && npm run build
-    startCommand: uvicorn backend.main:server --host 0.0.0.0 --port $PORT
+    # One worker: the rate limiter keeps its counts in memory.
+    startCommand: uvicorn backend.main:server --host 0.0.0.0 --port $PORT --workers 1 --no-server-header
     healthCheckPath: /courtroom/api/health
     autoDeploy: true
     envVars:
@@ -24,6 +25,23 @@ services:
         value: /courtroom/
       - key: VITE_PORTFOLIO_URL
         value: https://harshitha-upadhyayula.vercel.app
+      # Public site: visitors cannot pick models or endpoints, batch endpoints and
+      # API docs are off, and live model calls are rate limited.
+      - key: COURT_PUBLIC
+        value: "1"
+      - key: COURT_CORS_ORIGINS
+        value: https://harshitha-upadhyayula.vercel.app,https://multi-agent-courtroom.onrender.com
+      # Live model calls per visitor (a full trial is about 45 calls, a debate about 25)
+      - key: COURT_RATE_PER_MIN
+        value: "40"
+      - key: COURT_RATE_PER_DAY
+        value: "400"
+      # Across all visitors per day. Groq's free tier allows roughly 1,000 requests a
+      # day on the 70B and 120B models, so more than this would only produce fallbacks.
+      - key: COURT_DAILY_CAP
+        value: "2000"
+      - key: COURT_MODEL_TIMEOUT
+        value: "40"
       # Every role runs on Groq by default; the tier decides the model:
       # judge = complex, counsel and jury = default, witnesses and clerk = quick.
       - key: COURT_PROVIDER

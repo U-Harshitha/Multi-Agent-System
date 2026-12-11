@@ -1,9 +1,7 @@
 import os
 from typing import Any, Dict, List, Tuple
 
-import requests
-
-from .base_adapter import AdapterError, LLMAdapter
+from .base_adapter import AdapterError, LLMAdapter, post_with_retry
 
 
 class AnthropicAdapter(LLMAdapter):
@@ -32,8 +30,11 @@ class AnthropicAdapter(LLMAdapter):
         }
         if system:
             body["system"] = system
-        resp = requests.post(self.endpoint, headers=headers, json=body, timeout=120)
+        resp = post_with_retry(self.endpoint, headers, body, "Anthropic API")
         if resp.status_code != 200:
             raise AdapterError(f"Anthropic API {resp.status_code}: {resp.text[:300]}")
-        data = resp.json()
+        try:
+            data = resp.json()
+        except ValueError as exc:
+            raise AdapterError("Anthropic API returned an unexpected response") from exc
         return "".join(b.get("text", "") for b in data.get("content", []) if b.get("type") == "text").strip()

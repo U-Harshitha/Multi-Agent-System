@@ -10,11 +10,44 @@ Every courtroom role is backed by its own model configuration, e.g.
 so that roles can later be pointed at separately fine-tuned models without
 changing the orchestration code.
 """
+import os
+import time
 from typing import Any, Dict, List, Optional, Tuple, Union
 
 
 class AdapterError(RuntimeError):
     pass
+
+
+def model_timeout() -> float:
+    try:
+        return float(os.getenv("COURT_MODEL_TIMEOUT", "40"))
+    except ValueError:
+        return 40.0
+
+
+def post_with_retry(url: str, headers: Dict[str, str], body: Dict[str, Any], label: str):
+    """POST to a model API. One retry on rate limits and transient server errors,
+    waiting at most a few seconds so a visitor is never left hanging."""
+    import requests  # local import keeps the module importable without requests
+
+    for attempt in range(2):
+        try:
+            resp = requests.post(url, headers=headers, json=body, timeout=model_timeout())
+        except requests.Timeout as exc:
+            raise AdapterError(f"{label} timed out") from exc
+        except requests.RequestException as exc:
+            raise AdapterError(f"{label} unreachable: {exc}") from exc
+        if resp.status_code in (429, 500, 502, 503, 529) and attempt == 0:
+            try:
+                wait = float(resp.headers.get("retry-after", "2"))
+            except ValueError:
+                wait = 2.0
+            if wait <= 6:
+                time.sleep(max(0.5, wait))
+                continue
+        return resp
+    return resp
 
 
 class LLMAdapter:

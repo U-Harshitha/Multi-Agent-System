@@ -30,6 +30,8 @@ class CourtAgent(Agent):
                 text = self.respond(prompts["system"], prompts["user"], max_tokens=max_tokens, mock=prompts["mock"])
             except AdapterError as exc:
                 error = str(exc)
+            except Exception as exc:  # noqa: BLE001 - never let one role's model break the trial
+                error = f"{type(exc).__name__}: {exc}"
         else:
             error = reason
         if not text:

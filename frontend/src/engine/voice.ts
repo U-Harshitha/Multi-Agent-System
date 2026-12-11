@@ -43,20 +43,30 @@ export async function createVoice(): Promise<VoiceEngine> {
     const preferred = all.filter((v) => pref.some((p) => v.lang.toLowerCase() === p));
     return preferred.length >= 2 ? preferred : all;
   };
+  let stopped = false;
   return {
     kind: 'browser',
-    speak(text, roleId, systemId) {
-      return new Promise((resolve) => {
-        const u = new SpeechSynthesisUtterance(text);
-        const tone = BROWSER_TONE[roleId] || { pitch: 1, rate: 1, slot: 0 };
-        const vs = voicesFor(systemId);
-        if (vs.length) u.voice = vs[tone.slot % vs.length];
-        u.pitch = tone.pitch; u.rate = tone.rate;
-        u.onend = () => resolve(); u.onerror = () => resolve();
-        synth.speak(u);
-      });
+    async speak(text, roleId, systemId) {
+      // Speak sentence by sentence: Chrome cuts long utterances off, and some engines never
+      // fire onend, so each chunk also has a safety timeout.
+      const tone = BROWSER_TONE[roleId] || { pitch: 1, rate: 1, slot: 0 };
+      const vs = voicesFor(systemId);
+      const chunks = text.match(/[^.!?]+[.!?]+["')\]]*\s*|[^.!?]+$/g) || [text];
+      stopped = false;
+      for (const chunk of chunks) {
+        if (stopped) return;
+        await new Promise<void>((resolve) => {
+          const u = new SpeechSynthesisUtterance(chunk.trim());
+          if (vs.length) u.voice = vs[tone.slot % vs.length];
+          u.pitch = tone.pitch; u.rate = tone.rate;
+          const guard = setTimeout(resolve, 2500 + chunk.split(/\s+/).length * 600);
+          u.onend = () => { clearTimeout(guard); resolve(); };
+          u.onerror = () => { clearTimeout(guard); resolve(); };
+          synth.speak(u);
+        });
+      }
     },
-    stop() { synth.cancel(); },
+    stop() { stopped = true; synth.cancel(); },
   };
 }
 
@@ -87,6 +97,28 @@ export function gavelSound(strikes = 2) {
       noise.buffer = buf;
       noise.connect(ng).connect(ctx.destination);
       noise.start(t);
+    }
+  } catch { /* audio unavailable */ }
+}
+
+/** A small chime for the debate chair (the courtroom uses the gavel). */
+export function bellSound(rings = 1) {
+  try {
+    ctx = ctx || new AudioContext();
+    const now = ctx.currentTime;
+    for (let i = 0; i < rings; i++) {
+      const t = now + i * 0.45;
+      for (const [f, g] of [[1320, 0.25], [2640, 0.08]] as const) {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(f, t);
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.exponentialRampToValueAtTime(g, t + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 1.2);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(t); osc.stop(t + 1.25);
+      }
     }
   } catch { /* audio unavailable */ }
 }

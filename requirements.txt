@@ -1,7 +1,7 @@
-fastapi>=0.110
-uvicorn>=0.29
-pydantic>=2
-requests>=2.31
-numpy>=1.26
-httpx>=0.27  # FastAPI TestClient
-pytest>=8
+# Runtime dependencies (installed on Render). Pinned so every deploy builds the same app.
+fastapi==0.165.0
+starlette==1.7.0
+uvicorn==0.54.0
+pydantic==2.13.5
+requests==2.34.2
+numpy>=1.26,<3

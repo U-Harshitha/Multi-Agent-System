@@ -2,9 +2,7 @@ import os
 import re
 from typing import Any, Dict, List, Tuple
 
-import requests
-
-from .base_adapter import AdapterError, LLMAdapter
+from .base_adapter import AdapterError, LLMAdapter, post_with_retry
 
 
 class OpenAICompatAdapter(LLMAdapter):
@@ -40,13 +38,13 @@ class OpenAICompatAdapter(LLMAdapter):
         if "gpt-oss" in (self.model or ""):
             # Reasoning models spend tokens thinking first; keep it short and leave room for the answer.
             body.update(reasoning_effort="low", max_tokens=max_tokens + 1024)
-        try:
-            resp = requests.post(f"{self.base_url}/chat/completions", headers=headers, json=body, timeout=180)
-        except requests.RequestException as exc:
-            raise AdapterError(f"{self.provider} unreachable at {self.base_url}: {exc}") from exc
+        resp = post_with_retry(f"{self.base_url}/chat/completions", headers, body, self.provider)
         if resp.status_code != 200:
             raise AdapterError(f"{self.provider} {resp.status_code}: {resp.text[:300]}")
-        text = resp.json()["choices"][0]["message"].get("content") or ""
+        try:
+            text = resp.json()["choices"][0]["message"].get("content") or ""
+        except (ValueError, KeyError, IndexError, TypeError) as exc:
+            raise AdapterError(f"{self.provider} returned an unexpected response") from exc
         return re.sub(r"<think>.*?</think>", "", text, flags=re.S).strip()
 
 

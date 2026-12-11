@@ -19,10 +19,35 @@ class TestCourtroom(unittest.TestCase):
             result = CourtroomOrchestrator(case, all_mock(self.config)).run()
             self.assertIn(result["verdict"], case["verdicts"], case["id"])
             kinds = {t["kind"] for t in result["transcript"]}
-            self.assertTrue({"speech", "question", "answer", "objection", "ruling"} <= kinds, case["id"])
+            expected = {"speech", "question", "answer"}
+            if case.get("system") != "debate":
+                expected |= {"objection", "ruling"}
+            self.assertTrue(expected <= kinds, case["id"])
             for turn in result["transcript"]:
                 self.assertNotIn("{{", turn["text"], (case["id"], turn["step"]))
                 self.assertFalse(turn["fallback"])
+
+    def test_debate(self):
+        for case in [c for c in self.config["cases"] if c["system"] == "debate"]:
+            orch = CourtroomOrchestrator(case, all_mock(self.config))
+            self.assertFalse(orch.objections)
+            result = orch.run()
+            t = result["transcript"]
+            self.assertIn(result["verdict"], ["The motion carries", "The motion falls"])
+            self.assertFalse([x for x in t if x["kind"] in ("objection", "ruling")])
+            self.assertEqual(t[0]["label"], "TIMEKEEPER")
+            self.assertEqual(t[-1]["label"], "THE CHAIR")
+            self.assertTrue(any(x["phase"].startswith("Crossfire") for x in t))
+            self.assertTrue(all(x["citations"] == [] for x in t))
+            # debate prompts, not courtroom prompts, and no empty legal-authorities section
+            p = orch.agents["plaintiff_counsel"].speak(dict(orch.procedure[2], phase="x"), [], orch.ctx)["prompts"]
+            self.assertIn("simulated formal debate", p["system"])
+            self.assertNotIn("LEGAL AUTHORITIES", p["system"])
+            self.assertIn("MOTION:", p["system"])
+            self.assertNotIn(case["defense_theory"], p["system"])  # the other team's case stays private
+            q = orch.micro(orch.procedure[5], "question", {"round": 1}, "defense_counsel", [])["prompts"]
+            self.assertIn("Crossfire with", q["user"])
+            self.assertRegex(t[-2]["text"], r"vote was (2 to 1|3 to 0)")  # a panel of three, not a jury of six
 
     def test_objection_flow(self):
         case = self.config["cases"][0]
@@ -87,3 +112,13 @@ class TestCourtroom(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestCitationParsing(unittest.TestCase):
+    def test_us_reports_cite_is_not_a_section(self):
+        from agents.prompting import citation_keys
+        keys = citation_keys("as held in 397 U.S. 358, and under s. 303 and ss. 378-379")
+        self.assertIn("p:397 u.s. 358", keys)
+        self.assertNotIn("s:358", keys)
+        self.assertTrue({"s:303", "s:378", "s:379"} <= set(keys))
+

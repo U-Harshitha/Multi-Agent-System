@@ -21,14 +21,25 @@ LAW_PATH = os.path.join(SHARED, "law.json")
 _TOKEN = re.compile(r"\{\{\s*([\w.]+)\s*(?:\|\s*(\w+)\s*)?\}\}")
 
 
+_FILES: Dict[str, Any] = {}
+
+
+def _load_json(path: str) -> Any:
+    """Parsed JSON, cached until the file changes. Callers get their own copy."""
+    mtime = os.path.getmtime(path)
+    hit = _FILES.get(path)
+    if not hit or hit[0] != mtime:
+        with open(path, "r", encoding="utf-8") as f:
+            hit = _FILES[path] = (mtime, json.load(f))
+    return copy.deepcopy(hit[1])
+
+
 def load_config(path: str = CONFIG_PATH) -> Dict[str, Any]:
-    with open(path, "r", encoding="utf-8") as f:
-        return json.load(f)
+    return _load_json(path)
 
 
 def load_law(path: str = LAW_PATH) -> List[Dict[str, Any]]:
-    with open(path, "r", encoding="utf-8") as f:
-        return json.load(f)["authorities"]
+    return _load_json(path)["authorities"]
 
 
 def lookup(ctx: Any, path: str) -> Any:
@@ -129,7 +140,7 @@ def authorities_for(case: Dict[str, Any], law: List[Dict[str, Any]], limit: int 
 
 
 _CITE_PATTERNS = [
-    (re.compile(r"(?:\bss?\.|\bsections?|§+)\s*(\d+[A-Z]?)(?:\s*(?:-|–|,|and|to)\s*(\d+[A-Z]?))?", re.I), "s"),
+    (re.compile(r"(?:(?<!\.)\bss?\.|\bsections?|§+)\s*(\d+[A-Z]?)(?:\s*(?:-|–|,|and|to)\s*(\d+[A-Z]?))?", re.I), "s"),
     (re.compile(r"\b(?:rules?|R\.\s*Evid\.|FRE)\s*(\d+)(?:\([a-z0-9]+\))?(?:\s*(?:,|and|-)\s*(\d+))?", re.I), "r"),
     (re.compile(r"\barticle\s+(\d+[A-Z]?)", re.I), "a"),
 ]
@@ -150,10 +161,14 @@ def citation_keys(text: str) -> Dict[str, str]:
 
 
 def check_citations(text: str, law: List[Dict[str, Any]], system_id: str) -> List[Dict[str, Any]]:
+    """Flag citations not found in the authorities on file. Systems with no
+    authorities (debate) are not checked."""
     allowed = {}
     for a in law:
         if a["system"] == system_id:
             allowed.update(citation_keys(a["cite"]))
+    if not allowed:
+        return []
     return [{"key": k, "text": t, "verified": k in allowed} for k, t in citation_keys(text).items()]
 
 
@@ -168,6 +183,7 @@ def base_context(config: Dict[str, Any], case: Dict[str, Any], roles: Dict[str, 
     seed = sum(ord(c) for c in case.get("id", case.get("title", "")))
     seed += sum(ord(c) for rid in ("plaintiff_counsel", "defense_counsel") for c in (roles[rid].get("persona_id") or ""))
     auths = authorities_for(case, law)
+    votes = system_of(config, case).get("mock_votes", ["5 to 1", "6 to 0"])
     return {
         "system": system_of(config, case),
         "case": case,
@@ -175,7 +191,8 @@ def base_context(config: Dict[str, Any], case: Dict[str, Any], roles: Dict[str, 
         "roles": roles,
         "authorities": [f"{a['cite']}: {a['text']}" for a in auths],
         "authority_cites": [a["cite"] for a in auths],
-        "mock": {"verdict": verdicts[seed % len(verdicts)], "vote": "5 to 1" if seed % 3 else "6 to 0"},
+        "mock": {"verdict": verdicts[seed % len(verdicts)],
+                 "vote": votes[0] if seed % 3 else votes[-1]},
     }
 
 
@@ -189,12 +206,21 @@ def build_prompts(config: Dict[str, Any], role: Dict[str, Any], tpl: Dict[str, A
                   transcript: List[Dict[str, Any]], ctx: Dict[str, Any], extra: Dict[str, Any] = None,
                   mock: str = None) -> Dict[str, str]:
     local = dict(ctx, role=role, persona=role.get("persona", ""), **(extra or {}))
-    parts = [render(config["brief"][s], local) for s in role.get("sees", []) if s in config["brief"]]
+    sysdef = ctx.get("system") or {}
+    brief = dict(config["brief"], **sysdef.get("brief", {}))
+    prompts = dict(config["prompts"], **sysdef.get("prompts", {}))
+    parts = [render(brief[s], local) for s in role.get("sees", [])
+             if s in brief and not (s == "authorities" and not ctx.get("authorities"))]
     local["brief"] = "\n\n".join(p for p in parts if p.strip())
-    system = render(config["prompts"]["system"], local)
+    system = render(prompts["system"], local)
     local.update(step=tpl, instruction=render(tpl["instruction"], local), transcript=format_transcript(transcript))
-    user = render(config["prompts"]["turn"], local)
+    user = render(prompts["turn"], local)
     return {"system": system, "user": user, "mock": render(mock if mock is not None else tpl.get("mock", ""), local)}
+
+
+def micro_template(config: Dict[str, Any], system: Dict[str, Any], name: str) -> Dict[str, Any]:
+    """An examination micro-step template, with the legal system's (or debate's) overrides."""
+    return dict(config["micro"][name], **system.get("micro", {}).get(name, {}))
 
 
 def exam_extra(config: Dict[str, Any], step: Dict[str, Any], roles: Dict[str, Any], state: Dict[str, Any]) -> Dict[str, Any]:

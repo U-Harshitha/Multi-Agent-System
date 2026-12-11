@@ -1,60 +1,121 @@
 import json
+import logging
 import os
 import re
+import time
 from typing import Any, Dict, List, Optional
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, StreamingResponse
 from pydantic import BaseModel
-
-from fastapi.responses import RedirectResponse
 
 from agents.prompting import render
 from models.base_adapter import PROVIDERS, get_adapter
 
+from . import settings
 from .database import get_trial, list_trials, save_trial
+from .guard import GuardError, RateLimiter, normalize_case, normalize_overrides, normalize_transcript
 from .orchestrator import CourtroomOrchestrator
 from .settings import BASE_PATH, server_config
 
-app = FastAPI(title="Courtroom Simulation API",
-              description="Multi-agent courtroom: each role is its own agent backed by its own model.")
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+log = logging.getLogger("courtroom")
+logging.basicConfig(level=os.getenv("COURT_LOG_LEVEL", "INFO"), format="%(asctime)s %(levelname)s %(name)s %(message)s")
 
-FRONTEND_DIST = os.path.join(os.path.dirname(__file__), "..", "frontend", "dist")
+app = FastAPI(title="Courtroom Simulation API",
+              description="Multi-agent courtroom and debate: each role is its own agent backed by its own model.",
+              docs_url=None if settings.PUBLIC else "/docs", redoc_url=None,
+              openapi_url=None if settings.PUBLIC else "/openapi.json")
+app.add_middleware(GZipMiddleware, minimum_size=1024)
+app.add_middleware(CORSMiddleware, allow_origins=settings.CORS_ORIGINS, allow_methods=["GET", "POST"],
+                   allow_headers=["Content-Type"])
+
+limiter = RateLimiter(settings.RATE_PER_MIN, settings.RATE_PER_DAY, settings.DAILY_CAP)
+
+FRONTEND_DIST = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", "frontend", "dist"))
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "X-Frame-Options": "SAMEORIGIN",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+}
+
+
+@app.middleware("http")
+async def headers(request: Request, call_next):
+    response = await call_next(request)
+    for k, v in SECURITY_HEADERS.items():
+        response.headers.setdefault(k, v)
+    if request.url.path.endswith("/api/health") or "/api/" in request.url.path:
+        response.headers.setdefault("Cache-Control", "no-store")
+    return response
+
+
+@app.exception_handler(GuardError)
+async def guard_error(_request: Request, exc: GuardError):
+    return JSONResponse({"detail": str(exc)}, status_code=exc.status)
+
+
+@app.exception_handler(Exception)
+async def unexpected(request: Request, exc: Exception):
+    log.exception("unhandled error on %s", request.url.path)
+    return JSONResponse({"detail": "Something went wrong on the server. Please try again."}, status_code=500)
 
 
 class TrialRequest(BaseModel):
     case_id: Optional[str] = None
     case: Optional[Dict[str, Any]] = None          # a full custom case; overrides case_id
-    roles: Dict[str, Dict[str, Any]] = {}          # per-role overrides: persona_id, persona, model, name
+    roles: Dict[str, Any] = {}                     # per-role overrides: persona_id, persona, name (model when not public)
 
 
 class TurnRequest(TrialRequest):
     step: str                                      # procedure step id (speech or examination)
     micro: Optional[str] = None                    # for examinations: question | answer | objection_check | ruling | rephrase
     exam: Dict[str, Any] = {}                      # examination state: round, last_question, objection
-    transcript: List[Dict[str, Any]] = []          # turns so far: {label, text, ...}
+    transcript: List[Any] = []                     # turns so far: {label, text, ...}
 
 
 class AnalyzeRequest(TrialRequest):
-    transcript: List[Dict[str, Any]] = []
+    transcript: List[Any] = []
 
 
-def _case_for(req: TrialRequest) -> Dict[str, Any]:
-    if req.case:
-        return req.case
+def _client(request: Request) -> str:
+    fwd = request.headers.get("x-forwarded-for", "")
+    return (fwd.split(",")[0].strip() if fwd else "") or (request.client.host if request.client else "unknown")
+
+
+def _limit(request: Request, cost: int = 1) -> None:
+    over = limiter.check(_client(request), cost)
+    if over:
+        retry, message = over
+        raise HTTPException(429, message, headers={"Retry-After": str(retry)})
+
+
+def _orchestrator(req: TrialRequest) -> CourtroomOrchestrator:
     config = server_config()
-    cases = {c["id"]: c for c in config["cases"]}
-    case_id = req.case_id or config["cases"][0]["id"]
-    if case_id not in cases:
-        raise HTTPException(404, f"Unknown case '{case_id}'")
-    return cases[case_id]
+    if req.case:
+        case = normalize_case(req.case, config)
+    else:
+        cases = {c["id"]: c for c in config["cases"]}
+        case_id = req.case_id or config["cases"][0]["id"]
+        if case_id not in cases:
+            raise HTTPException(404, f"Unknown case '{case_id}'")
+        case = cases[case_id]
+    return CourtroomOrchestrator(case, normalize_overrides(req.roles, config, settings.PUBLIC), config)
 
 
-@app.get("/api/health")
+def _batch_allowed() -> None:
+    if settings.PUBLIC:
+        raise HTTPException(404, "Not available on the public server")
+
+
+@app.api_route("/api/health", methods=["GET", "HEAD"])
 def health():
-    return {"ok": True}
+    config = server_config()
+    model = config["roles"]["judge"]["model"]
+    ok, _ = get_adapter(model).available()
+    return {"ok": True, "public": settings.PUBLIC, "provider": model.get("provider"), "models_ready": ok}
 
 
 @app.get("/api/config")
@@ -73,14 +134,16 @@ def providers():
 
 @app.post("/api/trial")
 def run_trial(req: TrialRequest):
-    result = CourtroomOrchestrator(_case_for(req), req.roles, server_config()).run()
+    _batch_allowed()
+    result = _orchestrator(req).run()
     save_trial(result)
     return result
 
 
 @app.post("/api/trial/stream")
 def stream_trial(req: TrialRequest):
-    orchestrator = CourtroomOrchestrator(_case_for(req), req.roles, server_config())
+    _batch_allowed()
+    orchestrator = _orchestrator(req)
 
     def events():
         result: Dict[str, Any] = {}
@@ -96,33 +159,66 @@ def stream_trial(req: TrialRequest):
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
+MICROS = ("question", "rephrase", "answer", "objection_check", "ruling")
+
+
 @app.post("/api/turn")
-def one_turn(req: TurnRequest):
+def one_turn(req: TurnRequest, request: Request):
     """Generate a single turn. The browser drives the trial one short request at a
     time, which survives proxies and serverless timeouts better than one long stream."""
-    orch = CourtroomOrchestrator(_case_for(req), req.roles, server_config())
+    orch = _orchestrator(req)
     step = next((s for s in orch.procedure if s["id"] == req.step), None)
     if not step:
         raise HTTPException(404, f"Unknown step '{req.step}'")
-    transcript = [{"label": t.get("label", ""), "text": t.get("text", "")} for t in req.transcript][-60:]
     if step.get("type") == "exam":
         speakers = {"question": step["examiner"], "rephrase": step["examiner"], "answer": step["witness"],
                     "objection_check": step["opponent"], "ruling": "judge"}
         if req.micro not in speakers:
             raise HTTPException(400, "Examination steps need micro: " + ", ".join(speakers))
         speaker = speakers[req.micro]
-        state = {"round": int(req.exam.get("round", 1)), "last_question": str(req.exam.get("last_question", ""))[:600],
-                 "objection": str(req.exam.get("objection", ""))[:400]}
-        out = orch.micro(step, req.micro, state, speaker, transcript)
     else:
         speaker = step["speaker"]
+    if orch.roles[speaker].get("model", {}).get("provider") != "mock":
+        _limit(request)
+    transcript = normalize_transcript(req.transcript, 60)
+    started = time.time()
+    if step.get("type") == "exam":
+        exam = req.exam if isinstance(req.exam, dict) else {}
+        try:
+            rnd = max(1, min(int(exam.get("round", 1)), 10))
+        except (TypeError, ValueError):
+            rnd = 1
+        state = {"round": rnd, "last_question": str(exam.get("last_question", ""))[:600],
+                 "objection": str(exam.get("objection", ""))[:400]}
+        out = orch.micro(step, req.micro, state, speaker, transcript)
+    else:
         out = orch.turn(speaker, dict(step, phase=render(step["phase"], orch.ctx)), transcript)
-    return {"text": out["text"], "fallback": out["fallback"], "error": out["error"],
-            "model": orch.roles[speaker].get("model")}
+    model = orch.roles[speaker].get("model") or {}
+    log.info("turn case=%s step=%s micro=%s speaker=%s provider=%s fallback=%s ms=%d",
+             orch.case.get("id"), req.step, req.micro or "-", speaker, model.get("provider"), out["fallback"],
+             (time.time() - started) * 1000)
+    if out["error"]:
+        log.warning("model error for %s: %s", speaker, out["error"][:300])
+    return {"text": out["text"], "fallback": out["fallback"],
+            "error": _public_error(out["error"]) if settings.PUBLIC else out["error"],
+            "model": {k: model.get(k) for k in ("provider", "model", "tier")}}
 
 
-ANALYST_PROMPT = """You are a neutral, experienced trial consultant reviewing a simulated trial ({system}).
-Case: {title}. Possible outcomes: {verdicts}.
+def _public_error(error: Optional[str]) -> Optional[str]:
+    """Provider errors can echo request details; visitors get a short reason only."""
+    if not error:
+        return None
+    if "429" in error or "rate" in error.lower():
+        return "the model is busy (rate limited)"
+    if "not set" in error:
+        return "no model key is configured on the server"
+    if "timed out" in error.lower() or "timeout" in error.lower():
+        return "the model took too long to reply"
+    return "the model could not be reached"
+
+
+ANALYST_PROMPT = """You are a neutral, experienced {expert} reviewing a simulated {kind} ({system}).
+{subject}: {title}. Possible outcomes: {verdicts}. Side A is the {a}; side B is the {b}.
 
 TRANSCRIPT:
 {transcript}
@@ -130,51 +226,68 @@ TRANSCRIPT:
 Reply with only a JSON object of this shape:
 {{"plaintiff_best": ["...", "..."], "defense_best": ["...", "..."], "turning_point": "...",
   "missed_opportunity": "...", "stronger_side": "plaintiff" | "defendant", "confidence": 0-100}}
+"plaintiff_best" is about side A and "defense_best" about side B; "stronger_side" is "plaintiff" for side A.
 Each string is one short sentence. Base everything only on the transcript."""
 
 
 @app.post("/api/analyze")
-def analyze(req: AnalyzeRequest):
-    """A consultant's read of a finished trial, using the judge's model on this server."""
-    orch = CourtroomOrchestrator(_case_for(req), req.roles, server_config())
-    transcript = "\n\n".join(f"{t.get('label', '')}: {t.get('text', '')}" for t in req.transcript[-80:])
-    prompt = ANALYST_PROMPT.format(system=orch.system["label"], title=orch.case.get("title", ""),
-                                   verdicts=" or ".join(orch.case.get("verdicts", [])), transcript=transcript[:60000])
+def analyze(req: AnalyzeRequest, request: Request):
+    """A consultant's read of a finished trial or debate, using the judge's model on this server."""
+    orch = _orchestrator(req)
+    debate = orch.system.get("mode") == "debate"
+    turns = normalize_transcript(req.transcript, 80)
+    transcript = "\n\n".join(f"{t['label']}: {t['text']}" for t in turns)
+    prompt = ANALYST_PROMPT.format(
+        expert="debate coach" if debate else "trial consultant", kind="debate" if debate else "trial",
+        subject="Motion" if debate else "Case", system=orch.system["label"], title=orch.case.get("title", ""),
+        verdicts=" or ".join(orch.case.get("verdicts", [])), a=orch.case["sides"]["plaintiff"],
+        b=orch.case["sides"]["defendant"], transcript=transcript[:60000])
     agent = orch.agents["judge"]
     ok, reason = agent.adapter.available()
     if not ok:
-        return {"error": reason}
+        return {"error": _public_error(reason) if settings.PUBLIC else reason}
+    _limit(request, cost=3)
     try:
         text = agent.respond("", prompt, max_tokens=700)
         m = re.search(r"\{.*\}", text, re.S)
-        return json.loads(m.group(0)) if m else {"error": "The model did not return an analysis."}
+        return json.loads(m.group(0)) if m else {"error": "The model did not return an analysis. Try again."}
     except Exception as exc:  # noqa: BLE001 - surface any provider error to the UI
-        return {"error": str(exc)[:300]}
+        log.warning("analysis failed: %s", str(exc)[:300])
+        return {"error": "The analysis failed: " + (_public_error(str(exc)) if settings.PUBLIC else str(exc)[:300])}
 
 
 @app.get("/api/trials")
 def trials():
+    _batch_allowed()
     return list_trials()
 
 
 @app.get("/api/trials/{trial_id}")
 def trial(trial_id: str):
+    _batch_allowed()
     data = get_trial(trial_id)
     if not data:
         raise HTTPException(404, "Trial not found")
     return data
 
 
-@app.get("/{path:path}", include_in_schema=False)
+@app.api_route("/api/{rest:path}", methods=["GET", "POST"], include_in_schema=False)
+def api_not_found(rest: str):
+    raise HTTPException(404, "Unknown API endpoint")
+
+
+@app.api_route("/{path:path}", methods=["GET", "HEAD"], include_in_schema=False)
 def frontend(path: str):
     """Serve the built UI (frontend/dist) when present."""
     target = os.path.normpath(os.path.join(FRONTEND_DIST, path))
-    if path and target.startswith(os.path.normpath(FRONTEND_DIST)) and os.path.isfile(target):
-        return FileResponse(target)
+    if path and target.startswith(FRONTEND_DIST + os.sep) and os.path.isfile(target):
+        # Vite fingerprints everything under assets/, so it can be cached for good.
+        cache = "public, max-age=31536000, immutable" if "/assets/" in target.replace(os.sep, "/") else "public, max-age=3600"
+        return FileResponse(target, headers={"Cache-Control": cache})
     index = os.path.join(FRONTEND_DIST, "index.html")
     if os.path.isfile(index):
-        return FileResponse(index)
-    return {"message": "UI not built. Run `npm install && npm run build` in frontend/, or use `npm run dev`."}
+        return FileResponse(index, headers={"Cache-Control": "no-cache"})
+    return JSONResponse({"message": "UI not built. Run `npm install && npm run build` in frontend/, or use `npm run dev`."})
 
 
 # `server` is what uvicorn runs. With COURT_BASE_PATH=/courtroom the whole app
@@ -186,5 +299,9 @@ if BASE_PATH:
     @server.get("/", include_in_schema=False)
     def _root():
         return RedirectResponse(BASE_PATH + "/")
+
+    @server.get("/healthz", include_in_schema=False)
+    def _healthz():
+        return {"ok": True}
 else:
     server = app

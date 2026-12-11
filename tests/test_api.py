@@ -74,3 +74,78 @@ class TestTurnEndpoint(unittest.TestCase):
             self.assertEqual(roles["plaintiff_witness"]["model"]["model"], "llama-3.1-8b-instant")
         finally:
             del os.environ["COURT_PROVIDER"]
+
+
+class TestProductionGuards(unittest.TestCase):
+    """Public deployment: no client-chosen models, validated input, rate limits."""
+
+    def setUp(self):
+        from backend import main, settings
+        self.main, self.settings = main, settings
+        self._public, self._limiter = settings.PUBLIC, main.limiter
+        settings.PUBLIC = True
+        self.client = TestClient(app)
+
+    def tearDown(self):
+        self.settings.PUBLIC = self._public
+        self.main.limiter = self._limiter
+
+    def test_client_cannot_choose_model_or_endpoint(self):
+        from backend.guard import normalize_overrides
+        cfg = self.client.get("/api/config").json()
+        self.assertTrue(cfg["public"])
+        evil = {"judge": {"model": {"provider": "openai_compat", "base_url": "http://169.254.169.254/v1"},
+                          "persona": "x" * 5000, "persona_id": "brisk"}, "nobody": {"name": "x"}}
+        clean = normalize_overrides(evil, cfg, public=True)
+        self.assertEqual(set(clean), {"judge"})
+        self.assertNotIn("model", clean["judge"])
+        self.assertEqual(len(clean["judge"]["persona"]), 800)
+        self.assertIn("model", normalize_overrides(evil, cfg, public=False)["judge"])
+
+    def test_batch_endpoints_off(self):
+        self.assertEqual(self.client.post("/api/trial", json={}).status_code, 404)
+        self.assertEqual(self.client.get("/api/trials").status_code, 404)
+        self.assertEqual(self.client.get("/api/nope").status_code, 404)
+
+    def test_bad_custom_case_is_normalised(self):
+        r = self.client.post("/api/turn", json={"case": {"system": "debate", "title": 5, "verdicts": []},
+                                                "roles": MOCK_ROLES, "step": "p_open"})
+        self.assertEqual(r.status_code, 200, r.text)
+        r = self.client.post("/api/turn", json={"case": "nonsense", "step": "p_open"})
+        self.assertEqual(r.status_code, 422)
+        r = self.client.post("/api/turn", json={"case": {"summary": "x" * 50000}, "step": "p_open"})
+        self.assertEqual(r.status_code, 413)
+        r = self.client.post("/api/turn", json={"case_id": "iyer-v-northwind", "step": "pw_direct", "micro": "answer",
+                                                "exam": {"round": "abc"}, "transcript": [1, None, {"label": 3}]})
+        self.assertEqual(r.status_code, 200, r.text)
+
+    def test_rate_limit(self):
+        from backend.guard import RateLimiter
+        self.main.limiter = RateLimiter(per_minute=2, per_day=0, global_day=0)
+        body = {"case_id": "iyer-v-northwind", "step": "call"}  # real (keyless) provider: counts
+        codes = [self.client.post("/api/turn", json=body, headers={"x-forwarded-for": "9.9.9.9"}).status_code
+                 for _ in range(3)]
+        self.assertEqual(codes, [200, 200, 429])
+        other = self.client.post("/api/turn", json=body, headers={"x-forwarded-for": "8.8.8.8"})
+        self.assertEqual(other.status_code, 200)
+        r = self.client.post("/api/turn", json=body, headers={"x-forwarded-for": "9.9.9.9"})
+        self.assertIn("Retry-After", r.headers)
+
+    def test_global_cap(self):
+        from backend.guard import RateLimiter
+        lim = RateLimiter(0, 0, 3)
+        self.assertIsNone(lim.check("a", now=0))
+        self.assertIsNone(lim.check("b", cost=2, now=1))
+        self.assertIsNotNone(lim.check("c", now=2))
+        self.assertIsNone(lim.check("c", now=86401))  # the day rolls over
+
+    def test_errors_are_short_and_headers_set(self):
+        r = self.client.post("/api/turn", json={"case_id": "iyer-v-northwind", "step": "call"})
+        self.assertTrue(r.json()["fallback"])
+        self.assertEqual(r.json()["error"], "no model key is configured on the server")
+        self.assertEqual(r.headers["x-content-type-options"], "nosniff")
+        self.assertEqual(r.headers["cache-control"], "no-store")
+
+    def test_debate_analysis_prompt(self):
+        r = self.client.post("/api/analyze", json={"case_id": "motion-phones", "transcript": []})
+        self.assertIn("error", r.json())

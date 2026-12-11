@@ -27,7 +27,7 @@ export interface Witness {
 }
 
 export interface CaseFile {
-  id: string; system?: 'us' | 'india'; title: string; docket: string; kind: string;
+  id: string; system?: 'us' | 'india' | 'debate'; title: string; docket: string; kind: string;
   plaintiff: string; defendant: string;
   sides: { plaintiff: string; defendant: string };
   verdicts: string[]; standard: string; summary: string;
@@ -45,13 +45,15 @@ export interface ExamMock {
 export interface Step {
   id: string; phase: string; type?: 'exam'; speaker?: string; max_words?: number;
   instruction?: string; mock?: any; verdict?: boolean;
-  kind?: string; examiner?: string; witness?: string; opponent?: string; max_rounds?: number;
+  kind?: string; on_stand?: string; examiner?: string; witness?: string; opponent?: string; max_rounds?: number;
 }
 
 export interface LegalSystem {
   label: string; court: { name: string; courtroom: string }; address: string; has_jury: boolean;
   verdict_eyebrow: string; conventions: string; objection_grounds: string;
   roles: Record<string, Partial<Role>>; procedure: Step[];
+  mode?: 'court' | 'debate'; objections?: boolean; mock_votes?: string[];
+  prompts?: Record<string, string>; brief?: Record<string, string>; micro?: Record<string, Partial<{ instruction: string; max_words: number }>>;
 }
 
 export interface CourtConfig {

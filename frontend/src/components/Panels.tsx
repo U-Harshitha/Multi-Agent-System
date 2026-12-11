@@ -4,6 +4,7 @@ import { authoritiesFor } from '../engine/template';
 import type { CaseFile, ModelCfg, Role, RoleOverride, Turn } from '../types';
 import type { Analysis } from '../engine/engines';
 import { Avatar } from './Character';
+import { load, save } from '../storage';
 
 export type EngineId = 'claude' | 'server' | 'demo';
 
@@ -17,7 +18,7 @@ export function modelLabel(m: ModelCfg | undefined, engine: EngineId) {
   return m.provider === 'mock' ? 'mock' : `${m.provider} · ${m.model || 'default'}`;
 }
 
-export function Transcript({ turns, live, engine }: { turns: Turn[]; live: { label: string; text: string; kind?: string } | null; engine: EngineId }) {
+export function Transcript({ turns, live, engine, thing = 'trial' }: { turns: Turn[]; live: { label: string; text: string; kind?: string } | null; engine: EngineId; thing?: string }) {
   const ref = useRef<HTMLOListElement>(null);
   const pinned = useRef(true);
   useEffect(() => {
@@ -25,7 +26,7 @@ export function Transcript({ turns, live, engine }: { turns: Turn[]; live: { lab
     if (el && pinned.current) el.scrollTop = el.scrollHeight;
   }, [turns.length, live?.text]);
   if (!turns.length && !live) {
-    return <p className="empty">The record is empty. Start the trial and the court reporter's transcript will appear here, line by line.</p>;
+    return <p className="empty">The record is empty. Start the {thing} and the transcript will appear here, line by line.</p>;
   }
   const gutter = (t: { kind?: string; index?: number }) => (t.kind === 'question' ? 'Q.' : t.kind === 'answer' ? 'A.' : t.index != null ? String(t.index + 1).padStart(2, '0') : '··');
   return (
@@ -61,50 +62,58 @@ export function Transcript({ turns, live, engine }: { turns: Turn[]; live: { lab
   );
 }
 
-export function CaseFilePanel({ c }: { c: CaseFile }) {
+export function CaseFilePanel({ c, onDelete }: { c: CaseFile; onDelete?: () => void }) {
+  const debate = c.system === 'debate';
+  const auths = debate ? [] : authoritiesFor(c);
   return (
     <div className="casefile">
       <p className="docket">{c.docket} · {c.kind} · {systemOf(c).label}</p>
-      <p className="parties"><span className="p">{c.plaintiff}</span> <i>v.</i> <span className="d">{c.defendant}</span></p>
+      {debate
+        ? <p className="parties"><span className="p">{c.sides.plaintiff}</span> <i>for</i> · <span className="d">{c.sides.defendant}</span> <i>against</i></p>
+        : <p className="parties"><span className="p">{c.plaintiff}</span> <i>v.</i> <span className="d">{c.defendant}</span></p>}
       <p>{c.summary}</p>
       <div className="cols">
         <section>
-          <h4>Undisputed facts</h4>
-          <ul>{c.facts.map((f) => <li key={f}>{f}</li>)}</ul>
+          <h4>{debate ? 'Facts both teams accept' : 'Undisputed facts'}</h4>
+          <ul>{c.facts.map((f, i) => <li key={i}>{f}</li>)}</ul>
         </section>
         <section>
-          <h4>Exhibits</h4>
-          <ul>{c.evidence.map((f) => <li key={f}>{f}</li>)}</ul>
-          <h4>Standard of proof</h4>
+          <h4>{debate ? 'Sources on the table' : 'Exhibits'}</h4>
+          <ul>{c.evidence.map((f, i) => <li key={i}>{f}</li>)}</ul>
+          <h4>{debate ? 'The panel decides on' : 'Standard of proof'}</h4>
           <p>{c.standard}</p>
         </section>
       </div>
+      {!debate && (
+        <details>
+          <summary>Legal authorities on file ({auths.length}). The judge and counsel may cite only these.</summary>
+          <ul className="auths">{auths.map((a) => <li key={a.id}><b>{a.cite}.</b> {a.text}</li>)}</ul>
+        </details>
+      )}
       <details>
-        <summary>Legal authorities on file ({authoritiesFor(c).length}). The judge and counsel may cite only these.</summary>
-        <ul className="auths">{authoritiesFor(c).map((a) => <li key={a.id}><b>{a.cite}.</b> {a.text}</li>)}</ul>
-      </details>
-      <details>
-        <summary>Privileged files (only that side's agents see these)</summary>
+        <summary>{debate ? "Team briefs (only that team's speakers see these)" : "Privileged files (only that side's agents see these)"}</summary>
         <div className="cols">
-          <section className="priv p"><h4>{c.sides.plaintiff} theory</h4><p>{c.plaintiff_theory}</p>
-            <h4>{c.plaintiff_witness.name}'s memory</h4><p>{c.plaintiff_witness.knowledge}</p></section>
-          <section className="priv d"><h4>{c.sides.defendant} theory</h4><p>{c.defense_theory}</p>
-            <h4>{c.defense_witness.name}'s memory</h4><p>{c.defense_witness.knowledge}</p></section>
+          <section className="priv p"><h4>{c.sides.plaintiff} {debate ? 'case' : 'theory'}</h4><p>{c.plaintiff_theory}</p>
+            <h4>{c.plaintiff_witness.name}{debate ? "'s expertise" : "'s memory"}</h4><p>{c.plaintiff_witness.knowledge}</p></section>
+          <section className="priv d"><h4>{c.sides.defendant} {debate ? 'case' : 'theory'}</h4><p>{c.defense_theory}</p>
+            <h4>{c.defense_witness.name}{debate ? "'s expertise" : "'s memory"}</h4><p>{c.defense_witness.knowledge}</p></section>
         </div>
       </details>
+      {onDelete && <p><button type="button" className="link" onClick={onDelete}>Delete this {debate ? 'motion' : 'case'}</button></p>}
     </div>
   );
 }
 
 export function CastPanel(props: {
   roles: Record<string, Role>; overrides: Record<string, RoleOverride>; engine: EngineId; disabled: boolean;
-  onChange: (rid: string, ov: RoleOverride) => void; hasJury: boolean;
+  onChange: (rid: string, ov: RoleOverride) => void; hasJury: boolean; locked?: boolean; debate?: boolean;
 }) {
-  const { roles, overrides, engine, disabled, onChange, hasJury } = props;
+  const { roles, overrides, engine, disabled, onChange, hasJury, locked, debate } = props;
   const [open, setOpen] = useState<string | null>(null);
   return (
     <div className="cast">
-      {engine === 'demo' && <p className="note">Scripted demo: lines come from the case file, no model is called. Personas and models take effect in the Claude or server engines.</p>}
+      {engine === 'demo' && <p className="note">Scripted demo: lines come from the {debate ? 'motion brief' : 'case file'}, no model is called. Personas and models take effect with a live engine.</p>}
+      {engine === 'server' && locked && <p className="note">Each role runs on its own hosted model, chosen by the server. You can change personas; the models are fixed on this public site.</p>}
       {ROLE_ORDER.map((rid) => {
         const r = roles[rid];
         if (!r || (rid === 'jury' && !hasJury)) return null;
@@ -114,7 +123,7 @@ export function CastPanel(props: {
         const set = (patch: RoleOverride) => onChange(rid, { ...ov, ...patch });
         return (
           <div key={rid} className={`cast-card side-${r.side}`}>
-            <Avatar look={r.look} robe={rid === 'judge' && !r.look.bands} />
+            <Avatar look={r.look} robe={rid === 'judge' && !r.look.bands && !debate} />
             <div className="cast-body">
               <div className="cast-head"><b>{r.name}</b><span>{r.title}</span></div>
               <div className="cast-controls">
@@ -134,7 +143,10 @@ export function CastPanel(props: {
                     </select>
                   </label>
                 )}
-                {engine === 'server' && (
+                {engine === 'server' && locked && (
+                  <p className="small muted model-fixed">Model: {modelLabel(model, engine)}</p>
+                )}
+                {engine === 'server' && !locked && (
                   <>
                     <label>
                       <span>Provider</span>
@@ -155,8 +167,8 @@ export function CastPanel(props: {
                 </button>
               </div>
               {open === rid && (
-                <textarea id={`ptext-${rid}`} rows={3} value={ov.persona ?? r.persona} disabled={disabled}
-                  onChange={(e) => set({ persona: e.target.value })} />
+                <textarea id={`ptext-${rid}`} rows={3} maxLength={800} value={ov.persona ?? r.persona} disabled={disabled}
+                  aria-label={`Persona text for ${r.name}`} onChange={(e) => set({ persona: e.target.value })} />
               )}
             </div>
           </div>
@@ -170,42 +182,96 @@ const EMPTY_CASE = {
   title: '', system: 'india', kind: 'civil', plaintiff: '', defendant: '', summary: '', facts: '', evidence: '',
   ptheory: '', dtheory: '', pwName: '', pwRole: '', pwKnow: '', dwName: '', dwRole: '', dwKnow: '',
 };
+type Draft = typeof EMPTY_CASE;
+const lines = (s: string) => s.split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 20);
+const surname = (n: string) => (n.trim().split(/\s+/).pop() || 'WITNESS').toUpperCase().slice(0, 24);
+const person = (name: string, role: string, know: string, debate: boolean) => ({
+  name: name.trim(), label: debate ? surname(name) : `WITNESS ${surname(name)}`, role: role.trim(), knowledge: know.trim(), testimony: know.trim(),
+  weakness: debate ? 'Your evidence does not settle every case.' : 'Nothing in particular.',
+  weakness_q: debate ? 'your evidence does not settle every case?' : 'there are details you are not sure about?',
+  admission: debate ? 'That is fair; my evidence does not settle every case.' : 'There are some details I am not completely sure about.',
+  admitted: debate ? 'the evidence does not settle every case' : 'there are details the witness is not sure about',
+});
 
-export function CaseWriter({ onSubmit, disabled }: { onSubmit: (c: CaseFile) => void; disabled: boolean }) {
-  const [f, setF] = useState(EMPTY_CASE);
-  const field = (k: keyof typeof EMPTY_CASE, label: string, area = false, ph = '') => (
+function buildCase(f: Draft, mode: 'court' | 'debate'): CaseFile {
+  const id = `custom-${Date.now()}`;
+  if (mode === 'debate') {
+    const title = f.title.trim();
+    return {
+      id, system: 'debate', title, docket: 'Your motion', kind: f.kind.trim() || 'Open motion',
+      plaintiff: 'Proposition', defendant: 'Opposition', sides: { plaintiff: 'Proposition', defendant: 'Opposition' },
+      verdicts: ['The motion carries', 'The motion falls'],
+      standard: 'which team made the more persuasive case, weighing argument, evidence and rebuttal',
+      summary: f.summary.trim(), facts: lines(f.facts), evidence: lines(f.evidence),
+      plaintiff_theory: f.ptheory.trim(), defense_theory: f.dtheory.trim(), elements: '', next_step: 'The result is recorded in the minutes.',
+      plaintiff_witness: person(f.pwName, f.pwRole, f.pwKnow, true), defense_witness: person(f.dwName, f.dwRole, f.dwKnow, true),
+      authorities: [],
+    };
+  }
+  const criminal = f.kind === 'criminal';
+  const india = f.system === 'india';
+  return {
+    id, system: india ? 'india' : 'us', title: f.title.trim() || `${f.plaintiff.trim()} v. ${f.defendant.trim()}`,
+    docket: india ? `${criminal ? 'S.C.' : 'O.S.'} No. ${Math.floor(Math.random() * 900) + 100} of 2026` : `2026-${criminal ? 'CR' : 'CV'}-${String(Math.floor(Math.random() * 9000) + 1000)}`,
+    kind: criminal ? 'Criminal' : 'Civil', plaintiff: f.plaintiff.trim(), defendant: f.defendant.trim(),
+    sides: criminal ? { plaintiff: 'Prosecution', defendant: india ? 'Defence' : 'Defense' } : { plaintiff: 'Plaintiff', defendant: 'Defendant' },
+    verdicts: india ? (criminal ? ['Accused convicted', 'Accused acquitted'] : ['Suit decreed', 'Suit dismissed'])
+      : (criminal ? ['Guilty', 'Not Guilty'] : ['For the Plaintiff', 'For the Defendant']),
+    standard: criminal ? (india ? 'proof beyond reasonable doubt' : 'proof beyond a reasonable doubt') : (india ? 'a preponderance of probabilities' : 'a preponderance of the evidence'),
+    summary: f.summary.trim(), facts: lines(f.facts), evidence: lines(f.evidence),
+    plaintiff_theory: f.ptheory.trim(), defense_theory: f.dtheory.trim(),
+    elements: '', next_step: criminal ? 'Sentencing or discharge will follow as the verdict requires.' : 'Any damages will be addressed at a later hearing.',
+    plaintiff_witness: person(f.pwName, f.pwRole, f.pwKnow, false), defense_witness: person(f.dwName, f.dwRole, f.dwKnow, false),
+  };
+}
+
+export function CaseWriter({ onSubmit, disabled, mode }: { onSubmit: (c: CaseFile) => void; disabled: boolean; mode: 'court' | 'debate' }) {
+  const draftKey = `draft-${mode}`;
+  const [f, setF] = useState<Draft>(() => ({ ...EMPTY_CASE, ...(mode === 'debate' ? { kind: '' } : {}), ...load<Partial<Draft>>(draftKey, {}) }));
+  useEffect(() => { save(draftKey, f); }, [f, draftKey]);
+  const debate = mode === 'debate';
+  const field = (k: keyof Draft, label: string, area = false, ph = '', max = area ? 3000 : 160) => (
     <label className={area ? 'wide' : ''}>
       <span>{label}</span>
-      {area ? <textarea id={`cw-${k}`} rows={3} value={f[k]} placeholder={ph} onChange={(e) => setF({ ...f, [k]: e.target.value })} />
-        : <input id={`cw-${k}`} value={f[k]} placeholder={ph} onChange={(e) => setF({ ...f, [k]: e.target.value })} />}
+      {area ? <textarea id={`cw-${k}`} rows={3} maxLength={max} value={f[k]} placeholder={ph} onChange={(e) => setF({ ...f, [k]: e.target.value })} />
+        : <input id={`cw-${k}`} maxLength={max} value={f[k]} placeholder={ph} onChange={(e) => setF({ ...f, [k]: e.target.value })} />}
     </label>
   );
+  const ok = debate
+    ? f.title.trim() && f.summary.trim() && f.ptheory.trim() && f.dtheory.trim() && f.pwName.trim() && f.dwName.trim()
+    : f.plaintiff.trim() && f.defendant.trim() && f.summary.trim() && f.pwName.trim() && f.dwName.trim();
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    const criminal = f.kind === 'criminal';
-    const india = f.system === 'india';
-    const lines = (s: string) => s.split('\n').map((x) => x.trim()).filter(Boolean);
-    const label = (n: string) => (n.trim().split(/\s+/).pop() || 'WITNESS').toUpperCase();
-    const c: CaseFile = {
-      id: `custom-${Date.now()}`, system: india ? 'india' : 'us', title: f.title || `${f.plaintiff} v. ${f.defendant}`,
-      docket: india ? `${criminal ? 'S.C.' : 'O.S.'} No. ${Math.floor(Math.random() * 900) + 100} of 2026` : `2026-${criminal ? 'CR' : 'CV'}-${String(Math.floor(Math.random() * 9000) + 1000)}`,
-      kind: criminal ? 'Criminal' : 'Civil', plaintiff: f.plaintiff, defendant: f.defendant,
-      sides: criminal ? { plaintiff: 'Prosecution', defendant: india ? 'Defence' : 'Defense' } : { plaintiff: 'Plaintiff', defendant: 'Defendant' },
-      verdicts: india ? (criminal ? ['Accused convicted', 'Accused acquitted'] : ['Suit decreed', 'Suit dismissed'])
-        : (criminal ? ['Guilty', 'Not Guilty'] : ['For the Plaintiff', 'For the Defendant']),
-      standard: criminal ? (india ? 'proof beyond reasonable doubt' : 'proof beyond a reasonable doubt') : (india ? 'a preponderance of probabilities' : 'a preponderance of the evidence'),
-      summary: f.summary, facts: lines(f.facts), evidence: lines(f.evidence),
-      plaintiff_theory: f.ptheory, defense_theory: f.dtheory,
-      elements: '', next_step: criminal ? 'Sentencing or discharge will follow as the verdict requires.' : 'Any damages will be addressed at a later hearing.',
-      plaintiff_witness: { name: f.pwName, label: `WITNESS ${label(f.pwName)}`, role: f.pwRole, knowledge: f.pwKnow, testimony: f.pwKnow, weakness: 'Nothing in particular.', weakness_q: 'there are details you are not sure about?', admission: 'There are some details I am not completely sure about.', admitted: 'there are details the witness is not sure about' },
-      defense_witness: { name: f.dwName, label: `WITNESS ${label(f.dwName)}`, role: f.dwRole, knowledge: f.dwKnow, testimony: f.dwKnow, weakness: 'Nothing in particular.', weakness_q: 'there are details you are not sure about?', admission: 'There are some details I am not completely sure about.', admitted: 'there are details the witness is not sure about' },
-    };
-    onSubmit(c);
+    if (!ok) return;
+    onSubmit(buildCase(f, mode));
+    setF({ ...EMPTY_CASE, ...(debate ? { kind: '' } : {}) });
   };
-  const ok = f.plaintiff && f.defendant && f.summary && f.pwName && f.dwName;
+  if (debate) {
+    return (
+      <form className="writer" onSubmit={submit}>
+        <p className="note">Pose your own motion. Each team's case and each expert's knowledge stays private to that team, as in a real debate. Fields marked * are required.</p>
+        <div className="grid">
+          {field('title', 'Motion *', false, 'This House would…', 200)}
+          {field('kind', 'Topic', false, 'e.g. Technology · Ethics')}
+          {field('summary', 'Background *', true, 'What the debate is about and why it matters')}
+          {field('facts', 'Facts both teams accept (one per line)', true)}
+          {field('evidence', 'Sources either team may use (one per line)', true, 'e.g. Source A: a survey of…')}
+          {field('ptheory', 'Proposition case (private) *', true)}
+          {field('dtheory', 'Opposition case (private) *', true)}
+          {field('pwName', 'Proposition expert *', false, 'e.g. Dr. Asha Rao')}
+          {field('pwRole', 'Who they are', false, 'e.g. a public-health researcher')}
+          {field('pwKnow', 'What they know (private)', true)}
+          {field('dwName', 'Opposition expert *')}
+          {field('dwRole', 'Who they are')}
+          {field('dwKnow', 'What they know (private)', true)}
+        </div>
+        <button className="primary" disabled={!ok || disabled}>Table this motion</button>
+      </form>
+    );
+  }
   return (
     <form className="writer" onSubmit={submit}>
-      <p className="note">Write your own dispute. Each side's theory and each witness's memory is private to that agent, as in a real trial.</p>
+      <p className="note">Write your own dispute. Each side's theory and each witness's memory is private to that agent, as in a real trial. Fields marked * are required.</p>
       <div className="grid">
         {field('title', 'Case title', false, 'Optional: defaults to Plaintiff v. Defendant')}
         <label><span>Legal system</span>
@@ -218,17 +284,17 @@ export function CaseWriter({ onSubmit, disabled }: { onSubmit: (c: CaseFile) => 
             <option value="civil">Civil</option><option value="criminal">Criminal</option>
           </select>
         </label>
-        {field('plaintiff', f.kind === 'criminal' ? 'Prosecuting authority' : 'Plaintiff', false, f.kind === 'criminal' ? 'The State' : 'Who is suing')}
-        {field('defendant', 'Defendant')}
-        {field('summary', 'What happened', true)}
+        {field('plaintiff', f.kind === 'criminal' ? 'Prosecuting authority *' : 'Plaintiff *', false, f.kind === 'criminal' ? 'The State' : 'Who is suing')}
+        {field('defendant', 'Defendant *')}
+        {field('summary', 'What happened *', true)}
         {field('facts', 'Undisputed facts (one per line)', true)}
         {field('evidence', 'Exhibits (one per line)', true)}
-        {field('ptheory', "Plaintiff/prosecution theory (private)", true)}
+        {field('ptheory', 'Plaintiff/prosecution theory (private)', true)}
         {field('dtheory', 'Defense theory (private)', true)}
-        {field('pwName', "Plaintiff's witness name")}
+        {field('pwName', "Plaintiff's witness name *")}
         {field('pwRole', 'Who they are', false, 'e.g. the plaintiff, an eyewitness')}
         {field('pwKnow', 'What they remember (private)', true)}
-        {field('dwName', "Defense witness name")}
+        {field('dwName', 'Defense witness name *')}
         {field('dwRole', 'Who they are')}
         {field('dwKnow', 'What they remember (private)', true)}
       </div>
@@ -245,6 +311,7 @@ export function Debrief(props: {
 }) {
   const { turns, verdict, caseFile, onClose, analysis, analysing, onAnalyze, engine } = props;
   const sys = systemOf(caseFile);
+  const debate = caseFile.system === 'debate';
   const words = { plaintiff: 0, defendant: 0 };
   const qs = { plaintiff: 0, defendant: 0 };
   const obj = { plaintiff: { raised: 0, sustained: 0 }, defendant: { raised: 0, sustained: 0 } };
@@ -261,7 +328,14 @@ export function Debrief(props: {
   const total = words.plaintiff + words.defendant || 1;
   const cites = turns.flatMap((t) => [...new Map((t.citations || []).map((c) => [c.text, { ...c, who: t.label }])).values()]);
   const bad = cites.filter((c) => !c.verified);
+  const badList = [...bad.reduce((m, c) => m.set(c.text, (m.get(c.text) || new Set<string>()).add(c.who)), new Map<string, Set<string>>())];
   const admissions = turns.filter((t) => t.kind === 'answer' && /cross/i.test(t.phase));
+  const closeRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const prev = document.activeElement as HTMLElement | null;
+    closeRef.current?.focus();
+    return () => prev?.focus?.();
+  }, []);
   const fallbacks = turns.filter((t) => t.fallback).length;
   const sideName = (s: 'plaintiff' | 'defendant') => caseFile.sides[s];
   useEffect(() => {
@@ -274,14 +348,14 @@ export function Debrief(props: {
       <div className="modal" role="dialog" aria-modal="true" aria-labelledby="debrief-title" onClick={(e) => e.stopPropagation()}>
         <div className="modal-head">
           <div>
-            <p className="eyebrow">Case debrief · {caseFile.docket}</p>
+            <p className="eyebrow">{debate ? 'Debate debrief' : 'Case debrief'} · {caseFile.docket}</p>
             <h3 id="debrief-title">{caseFile.title}</h3>
           </div>
-          <button type="button" className="close" onClick={onClose} aria-label="Close debrief">×</button>
+          <button ref={closeRef} type="button" className="close" onClick={onClose} aria-label="Close debrief">×</button>
         </div>
         <div className="debrief-grid">
           <section className="db-verdict">
-            <span className="eyebrow">{verdict ? sys.verdict_eyebrow : 'Trial in progress'}</span>
+            <span className="eyebrow">{verdict ? sys.verdict_eyebrow : debate ? 'Debate in progress' : 'Trial in progress'}</span>
             <b>{verdict || `${turns.length} entries on the record`}</b>
           </section>
           <section>
@@ -290,28 +364,35 @@ export function Debrief(props: {
             <p className="legend"><span className="p">{sideName('plaintiff')} {Math.round((words.plaintiff / total) * 100)}%</span><span className="d">{sideName('defendant')} {Math.round((words.defendant / total) * 100)}%</span></p>
           </section>
           <section>
-            <h4>Examination</h4>
+            <h4>{debate ? 'Crossfire' : 'Examination'}</h4>
             <table className="mini"><tbody>
               <tr><th></th><th>{sideName('plaintiff')}</th><th>{sideName('defendant')}</th></tr>
               <tr><td>Questions asked</td><td>{qs.plaintiff}</td><td>{qs.defendant}</td></tr>
-              <tr><td>Objections raised</td><td>{obj.plaintiff.raised}</td><td>{obj.defendant.raised}</td></tr>
-              <tr><td>Objections sustained</td><td>{obj.plaintiff.sustained}</td><td>{obj.defendant.sustained}</td></tr>
+              {!debate && <tr><td>Objections raised</td><td>{obj.plaintiff.raised}</td><td>{obj.defendant.raised}</td></tr>}
+              {!debate && <tr><td>Objections sustained</td><td>{obj.plaintiff.sustained}</td><td>{obj.defendant.sustained}</td></tr>}
             </tbody></table>
           </section>
           <section>
-            <h4>Citations</h4>
-            <p>{cites.length} cited · <span className="cite-ok">{cites.length - bad.length} verified</span>{bad.length > 0 && <> · <span className="cite-bad">{bad.length} unverified</span></>}</p>
-            {bad.length > 0 && <ul className="small">{bad.map((c, i) => <li key={i}>{c.who}: {c.text}</li>)}</ul>}
+            {debate ? <>
+              <h4>Record</h4>
+              <p>{turns.length} entries · {turns.filter((t) => t.kind === 'speech' && t.side !== 'court').length} speeches</p>
+            </> : <>
+              <h4>Citations</h4>
+              <p>{cites.length} cited · <span className="cite-ok">{cites.length - bad.length} verified</span>{bad.length > 0 && <> · <span className="cite-bad">{bad.length} unverified</span></>}</p>
+              {badList.length > 0 && <ul className="small">{badList.slice(0, 8).map(([text, who]) => (
+                <li key={text}>{text} <span className="muted">({[...who].join(', ')})</span></li>))}
+                {badList.length > 8 && <li className="muted">and {badList.length - 8} more</li>}</ul>}
+            </>}
             {fallbacks > 0 && <p className="small muted">{fallbacks} turns used scripted fallback lines.</p>}
           </section>
           <section className="wide">
-            <h4>Admissions on cross-examination</h4>
+            <h4>{debate ? 'Concessions in crossfire' : 'Admissions on cross-examination'}</h4>
             {admissions.length ? <ul className="small">{admissions.map((a) => <li key={a.index}><b>{a.name}:</b> {a.text}</li>)}</ul> : <p className="small muted">None yet.</p>}
           </section>
           <section className="wide">
-            <h4>Consultant's read</h4>
-            {!analysis && <button type="button" className="primary" disabled={analysing || engine === 'demo' || turns.length < 4} onClick={onAnalyze}>
-              {analysing ? 'Reading the record…' : engine === 'demo' ? 'Needs a live engine' : 'Analyse the trial'}</button>}
+            <h4>{debate ? "Coach's read" : "Consultant's read"}</h4>
+            {(!analysis || analysis.error) && <button type="button" className="primary" disabled={analysing || engine === 'demo' || turns.length < 4} onClick={onAnalyze}>
+              {analysing ? 'Reading the record…' : engine === 'demo' ? 'Needs a live engine' : analysis?.error ? 'Try again' : debate ? 'Analyse the debate' : 'Analyse the trial'}</button>}
             {analysis?.error && <p className="cite-bad">{analysis.error}</p>}
             {analysis && !analysis.error && (
               <div className="cols">
@@ -335,17 +416,22 @@ export interface LabResult { persona: string; label: string; runs: number; wins:
 
 export function StrategyLab(props: {
   caseFile: CaseFile; engine: EngineId; running: boolean; busy: boolean; results: LabResult[]; progress: string;
+  personaSet: string; thing: string;
   onRun: (side: 'plaintiff' | 'defendant', personas: string[], runs: number) => void; onStop: () => void;
 }) {
-  const { caseFile, engine, running, busy, results, progress, onRun, onStop } = props;
-  const presets = CONFIG.persona_sets.counsel;
+  const { caseFile, engine, running, busy, results, progress, onRun, onStop, personaSet, thing } = props;
+  const presets = CONFIG.persona_sets[personaSet] || [];
   const [side, setSide] = useState<'plaintiff' | 'defendant'>('plaintiff');
   const [picked, setPicked] = useState<string[]>(presets.map((p) => p.id));
+  useEffect(() => { setPicked(presets.map((p) => p.id)); }, [personaSet]); // eslint-disable-line react-hooks/exhaustive-deps
   const [runs, setRuns] = useState(1);
-  const calls = picked.length * runs * 40;
+  const debate = thing === 'debate';
+  const calls = picked.length * runs * (debate ? 22 : 40);
   return (
     <div className="lab">
-      <p className="note">Rehearse the same case with different advocacy styles for one side, everything else held constant, and see which style wins most often. Examinations are capped at two questions to keep runs short.</p>
+      <p className="note">{debate
+        ? 'Rehearse the same motion with different speaking styles for one team, everything else held constant, and see which style wins most often.'
+        : 'Rehearse the same case with different advocacy styles for one side, everything else held constant, and see which style wins most often. Examinations are capped at two questions to keep runs short.'}</p>
       <div className="lab-controls">
         <label><span>Side to coach</span>
           <select id="lab-side" value={side} disabled={running} onChange={(e) => setSide(e.target.value as any)}>
@@ -354,7 +440,7 @@ export function StrategyLab(props: {
         </label>
         <fieldset disabled={running}>
           <legend>Styles to test</legend>
-          {presets.map((p) => (
+          {presets.filter((p) => p.id).map((p) => (
             <label key={p.id} className="check">
               <input type="checkbox" id={`lab-${p.id}`} checked={picked.includes(p.id)}
                 onChange={(e) => setPicked(e.target.checked ? [...picked, p.id] : picked.filter((x) => x !== p.id))} />
@@ -369,7 +455,7 @@ export function StrategyLab(props: {
         </label>
         {running
           ? <button type="button" className="danger" onClick={onStop}>Stop rehearsal</button>
-          : <button type="button" className="primary" disabled={!picked.length || busy} onClick={() => onRun(side, picked, runs)}>Run {picked.length * runs} trials</button>}
+          : <button type="button" className="primary" disabled={!picked.length || busy} onClick={() => onRun(side, picked, runs)}>Run {picked.length * runs} {thing}{picked.length * runs === 1 ? '' : 's'}</button>}
       </div>
       {engine !== 'demo' && <p className="small muted">About {calls} model calls in total. Runs use your {engine === 'claude' ? 'Claude' : 'server'} model quota.</p>}
       {engine === 'demo' && <p className="small muted">In the scripted demo, outcomes are simulated; switch to a live engine for real results.</p>}

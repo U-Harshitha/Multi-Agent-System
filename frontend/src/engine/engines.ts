@@ -47,18 +47,29 @@ export const apiUrl = (path: string) => `${import.meta.env.BASE_URL}api/${path}`
 export async function serverAvailable(): Promise<boolean> {
   if ((window as any).claude) return false;
   try {
-    const r = await fetch(apiUrl('health'), { signal: AbortSignal.timeout(4000) });
-    return r.ok;
+    const r = await fetch(apiUrl('health'), { signal: AbortSignal.timeout(10000) });
+    return r.ok && (r.headers.get('content-type') || '').includes('json');
   } catch {
     return false;
   }
 }
 
-/** The model each role uses on this server (set by COURT_PROVIDER on the host). */
-export async function serverModels(): Promise<Record<string, ModelCfg>> {
-  const cfg = await (await fetch(apiUrl('config'))).json();
-  return Object.fromEntries(Object.entries(cfg.roles).map(([rid, r]: [string, any]) => [rid, r.model]));
+/** The model each role uses on this server (set by COURT_PROVIDER on the host), and whether
+ * it is a public deployment where visitors cannot change models. */
+export async function serverModels(): Promise<{ models: Record<string, ModelCfg>; public: boolean }> {
+  const cfg = await (await fetch(apiUrl('config'), { signal: AbortSignal.timeout(15000) })).json();
+  return { models: Object.fromEntries(Object.entries(cfg.roles).map(([rid, r]: [string, any]) => [rid, r.model])), public: !!cfg.public };
 }
+
+async function detail(r: Response): Promise<string> {
+  try { const j = await r.json(); if (typeof j?.detail === 'string') return j.detail; } catch { /* not JSON */ }
+  return r.status === 429 ? 'the server is busy' : `server returned ${r.status}`;
+}
+
+const withTimeout = (signal: AbortSignal, ms: number) => {
+  const any = (AbortSignal as any).any;
+  return any ? any([signal, AbortSignal.timeout(ms)]) as AbortSignal : signal;
+};
 
 /** One short request per turn: the browser drives the procedure, the server runs the role's model. */
 export function serverGenerate(caseFile: CaseFile, custom: boolean, overrides: Record<string, RoleOverride>): Generate {
@@ -66,12 +77,14 @@ export function serverGenerate(caseFile: CaseFile, custom: boolean, overrides: R
     try {
       const body = { ...(custom ? { case: caseFile } : { case_id: caseFile.id }), roles: overrides, step: step.id, micro, exam,
         transcript: turns.map((t) => ({ label: t.label, text: t.text })) };
-      const r = await fetch(apiUrl('turn'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal });
-      if (!r.ok) throw new Error(`server returned ${r.status}`);
-      return await r.json();
+      const r = await fetch(apiUrl('turn'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+        signal: withTimeout(signal, 75000) });
+      if (!r.ok) return { text: mock, fallback: true, error: await detail(r) };
+      const out = await r.json();
+      return out?.text ? out : { ...out, text: mock, fallback: true, error: out?.error || 'empty reply' };
     } catch (e: any) {
       if (signal.aborted) return { text: '' };
-      return { text: mock, fallback: true, error: e?.message || 'server unreachable' };
+      return { text: mock, fallback: true, error: e?.name === 'TimeoutError' ? 'the server took too long to reply' : 'the server could not be reached' };
     }
   };
 }
@@ -87,8 +100,9 @@ export async function analyzeTrial(engine: string, sample: any, caseFile: CaseFi
   if (engine === 'claude' && sample) {
     const transcript = turns.map((t) => `${t.label}: ${t.text}`).join('\n\n').slice(-60000);
     try {
-      return await sample.json(`You are a neutral, experienced trial consultant reviewing a simulated trial (${systemLabel}).
-Case: ${caseFile.title}. Possible outcomes: ${caseFile.verdicts.join(' or ')}.
+      const debate = caseFile.system === 'debate';
+      return await sample.json(`You are a neutral, experienced ${debate ? 'debate coach' : 'trial consultant'} reviewing a simulated ${debate ? 'debate' : 'trial'} (${systemLabel}).
+${debate ? 'Motion' : 'Case'}: ${caseFile.title}. Possible outcomes: ${caseFile.verdicts.join(' or ')}. Side A is the ${caseFile.sides.plaintiff}; side B is the ${caseFile.sides.defendant}; "plaintiff_best" is about side A, "defense_best" about side B, and "stronger_side" is "plaintiff" for side A.
 
 TRANSCRIPT:
 ${transcript}
@@ -101,11 +115,13 @@ Reply with only a JSON object: {"plaintiff_best": [two short sentences], "defens
   if (engine === 'server') {
     try {
       const r = await fetch(apiUrl('analyze'), { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...(custom ? { case: caseFile } : { case_id: caseFile.id }), roles: overrides, transcript: turns }) });
+        body: JSON.stringify({ ...(custom ? { case: caseFile } : { case_id: caseFile.id }), roles: overrides, transcript: turns }),
+        signal: AbortSignal.timeout(90000) });
+      if (!r.ok) return { error: await detail(r) };
       return await r.json();
-    } catch (e: any) {
-      return { error: e?.message || 'server unreachable' };
+    } catch {
+      return { error: 'The server could not be reached. Try again in a moment.' };
     }
   }
-  return { error: 'The scripted demo has no model to analyse the trial. Switch to a live engine.' };
+  return { error: 'The scripted demo has no model to analyse the record. Switch to a live engine.' };
 }

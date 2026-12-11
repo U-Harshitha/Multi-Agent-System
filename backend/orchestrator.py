@@ -10,7 +10,7 @@ import uuid
 from typing import Any, Dict, Iterator, List, Optional
 
 from agents.court_agent import CourtAgent
-from agents.prompting import (base_context, check_citations, ends_exam, exam_extra, exam_mock, is_sustained,
+from agents.prompting import (base_context, check_citations, ends_exam, exam_extra, exam_mock, is_sustained, micro_template,
                               load_config, load_law, parse_objection, parse_verdict, render, resolve_roles,
                               system_of)
 from evaluation.scorer import trial_metrics
@@ -26,7 +26,7 @@ class CourtroomOrchestrator:
         self.roles = resolve_roles(self.config, case, role_overrides)
         self.agents = {rid: CourtAgent(role, self.config) for rid, role in self.roles.items()}
         self.ctx = base_context(self.config, case, self.roles, self.law)
-        self.objections = objections
+        self.objections = objections and self.system.get("objections", True)
 
     @property
     def procedure(self) -> List[Dict[str, Any]]:
@@ -43,7 +43,7 @@ class CourtroomOrchestrator:
 
     def micro(self, step: Dict[str, Any], name: str, state: Dict[str, Any], speaker: str,
               transcript: List[Dict[str, Any]]) -> Dict[str, Any]:
-        tpl = dict(self.config["micro"][name], phase=render(step["phase"], self.ctx))
+        tpl = dict(micro_template(self.config, self.system, name), phase=render(step["phase"], self.ctx))
         mock = exam_mock(step, name, state.get("round", 1))
         return self.turn(speaker, tpl, transcript, exam_extra(self.config, step, self.roles, state), mock)
 
@@ -100,7 +100,8 @@ class CourtroomOrchestrator:
                     yield {"type": "turn", **a}
             else:
                 tpl = dict(step, phase=phase)
-                t = record(step["speaker"], phase, self.turn(step["speaker"], tpl, transcript), "speech", step["id"])
+                t = record(step["speaker"], phase, self.turn(step["speaker"], tpl, transcript), "speech", step["id"],
+                           step.get("on_stand"))
                 yield {"type": "turn", **t}
                 if step.get("verdict"):
                     verdict = parse_verdict(t["text"], self.case.get("verdicts", []))

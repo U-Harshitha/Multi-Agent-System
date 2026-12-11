@@ -78,7 +78,7 @@ export function authoritiesFor(c: CaseFile, limit = 8): Authority[] {
 }
 
 const CITE_PATTERNS: [RegExp, string][] = [
-  [/(?:\bss?\.|\bsections?|§+)\s*(\d+[A-Z]?)(?:\s*(?:-|–|,|and|to)\s*(\d+[A-Z]?))?/gi, 's'],
+  [/(?:(?<!\.)\bss?\.|\bsections?|§+)\s*(\d+[A-Z]?)(?:\s*(?:-|–|,|and|to)\s*(\d+[A-Z]?))?/gi, 's'],
   [/\b(?:rules?|R\.\s*Evid\.|FRE)\s*(\d+)(?:\([a-z0-9]+\))?(?:\s*(?:,|and|-)\s*(\d+))?/gi, 'r'],
   [/\barticle\s+(\d+[A-Z]?)/gi, 'a'],
 ];
@@ -99,6 +99,7 @@ export function checkCitations(text: string, systemId: string): Citation[] {
     ALLOWED[systemId] = {};
     for (const a of LAW) if (a.system === systemId) Object.assign(ALLOWED[systemId], citationKeys(a.cite));
   }
+  if (!Object.keys(ALLOWED[systemId]).length) return []; // no authorities on file (debate): nothing to check
   return Object.entries(citationKeys(text)).map(([key, t]) => ({ key, text: t, verified: key in ALLOWED[systemId] }));
 }
 
@@ -109,11 +110,13 @@ export function baseContext(cfg: CourtConfig, c: CaseFile, roles: Record<string,
   let seed = [...(c.id || c.title)].reduce((a, ch) => a + ch.charCodeAt(0), 0);
   for (const rid of ['plaintiff_counsel', 'defense_counsel']) seed += [...(roles[rid].persona_id || '')].reduce((a, ch) => a + ch.charCodeAt(0), 0);
   const auths = authoritiesFor(c);
+  const system = systemOf(c);
+  const votes = system.mock_votes || ['5 to 1', '6 to 0'];
   return {
-    system: systemOf(c), case: c, sides: c.sides, roles,
+    system, case: c, sides: c.sides, roles,
     authorities: auths.map((a) => `${a.cite}: ${a.text}`),
     authority_cites: auths.map((a) => a.cite),
-    mock: { verdict: verdicts[seed % verdicts.length], vote: seed % 3 ? '5 to 1' : '6 to 0' },
+    mock: { verdict: verdicts[seed % verdicts.length], vote: seed % 3 ? votes[0] : votes[votes.length - 1] },
   };
 }
 
@@ -126,12 +129,20 @@ export interface Tpl { instruction: string; mock?: string; max_words?: number; p
 
 export function buildPrompts(cfg: CourtConfig, role: Role, tpl: Tpl, turns: Turn[], ctx: any, extra: any = {}, mock?: string) {
   const local: any = { ...ctx, role, persona: role.persona, ...extra };
-  local.brief = role.sees.filter((s) => cfg.brief[s]).map((s) => render(cfg.brief[s], local)).filter((s) => s.trim()).join('\n\n');
-  const system = render(cfg.prompts.system, local);
+  const brief = { ...cfg.brief, ...(ctx.system?.brief || {}) };
+  const prompts = { ...cfg.prompts, ...(ctx.system?.prompts || {}) };
+  local.brief = role.sees.filter((s) => brief[s] && !(s === 'authorities' && !ctx.authorities?.length))
+    .map((s) => render(brief[s], local)).filter((s) => s.trim()).join('\n\n');
+  const system = render(prompts.system, local);
   local.step = tpl;
   local.instruction = render(tpl.instruction, local);
   local.transcript = formatTranscript(turns);
-  return { system, user: render(cfg.prompts.turn, local), mock: render(mock ?? tpl.mock ?? '', local) };
+  return { system, user: render(prompts.turn, local), mock: render(mock ?? tpl.mock ?? '', local) };
+}
+
+/** An examination micro-step template with the system's (e.g. debate's) overrides. */
+export function microTemplate(cfg: CourtConfig, system: { micro?: Record<string, any> }, name: string) {
+  return { ...cfg.micro[name], ...(system.micro?.[name] || {}) };
 }
 
 export interface ExamState { round: number; last_question: string; objection: string }

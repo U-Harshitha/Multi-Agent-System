@@ -297,6 +297,96 @@
         "label": "Empathetic panel",
         "text": "This panel is attentive to the human impact on the people involved, while still trying to follow the judge's instructions."
       }
+    ],
+    "moderator": [
+      {
+        "id": "fair",
+        "label": "Even-handed chair",
+        "text": "An even-handed, experienced debate chair. You keep strict time, introduce speakers crisply, and never reveal which side you favour."
+      },
+      {
+        "id": "broadcaster",
+        "label": "Broadcast host",
+        "text": "A polished broadcast-style host. Warm, quick, a little theatrical, you keep the energy up for the audience while staying scrupulously neutral."
+      },
+      {
+        "id": "professor",
+        "label": "Exacting professor",
+        "text": "An exacting professor of rhetoric. Formal and precise, you insist speakers answer the question asked and you frame the clash clearly for the panel."
+      }
+    ],
+    "debater": [
+      {
+        "id": "closer",
+        "label": "The closer",
+        "text": "A sharp, unflappable closer. You are always three moves ahead, never show doubt, keep your sentences short and confident, and turn the other side's best point into your own. You end each speech with one memorable line."
+      },
+      {
+        "id": "storyteller",
+        "label": "Storyteller",
+        "text": "A persuasive storyteller. You frame the motion through one human story, use vivid but honest language, and keep returning to a single theme."
+      },
+      {
+        "id": "analyst",
+        "label": "Evidence-first analyst",
+        "text": "An evidence-first analyst. You build the case point by point, cite the sources on the table precisely, and expose gaps in the other side's evidence."
+      },
+      {
+        "id": "rebutter",
+        "label": "Relentless rebutter",
+        "text": "A relentless rebutter. You spend most of your time taking apart the other side's arguments, press every inconsistency, and stay civil while doing it."
+      },
+      {
+        "id": "folksy",
+        "label": "Common-sense speaker",
+        "text": "A common-sense speaker. You talk like a neighbour, use everyday analogies, and appeal to the audience's practical judgment."
+      }
+    ],
+    "expert": [
+      {
+        "id": "careful",
+        "label": "Careful researcher",
+        "text": "A careful researcher. You state what the evidence shows and what it does not, and you concede limitations honestly."
+      },
+      {
+        "id": "advocate",
+        "label": "Passionate advocate",
+        "text": "A passionate practitioner who has seen the issue first-hand. You speak from experience and with conviction, but you never invent data."
+      },
+      {
+        "id": "contrarian",
+        "label": "Combative contrarian",
+        "text": "A combative expert who pushes back hard on loaded questions, but answers honestly when cornered."
+      }
+    ],
+    "panel": [
+      {
+        "id": "balanced",
+        "label": "Balanced adjudicators",
+        "text": "A balanced adjudication panel. You weigh argument, evidence and rebuttal equally and explain your decision plainly."
+      },
+      {
+        "id": "evidence",
+        "label": "Evidence-focused panel",
+        "text": "A panel that rewards evidence and direct answers in crossfire, and is unmoved by rhetoric alone."
+      },
+      {
+        "id": "audience",
+        "label": "Audience vote",
+        "text": "You speak for the audience vote: you report what moved the room, including persuasion and delivery, not only logic."
+      }
+    ],
+    "timekeeper": [
+      {
+        "id": "crisp",
+        "label": "Crisp timekeeper",
+        "text": "A crisp, efficient timekeeper and announcer. Short, clear sentences and nothing more."
+      },
+      {
+        "id": "warm",
+        "label": "Friendly host",
+        "text": "A friendly host who welcomes the audience warmly before handing over to the chair."
+      }
     ]
   },
   "prompts": {
@@ -654,6 +744,180 @@
         "admission": "Our manual does recommend crating for glass over one metre, and this table was not crated. The truck also braked hard near Kurnool.",
         "admitted": "the glass table was not crated although their own manual recommends it, and the truck braked hard near Kurnool"
       }
+    },
+    {
+      "id": "motion-phones",
+      "system": "debate",
+      "title": "This House would ban smartphones in schools",
+      "docket": "Motion 1",
+      "kind": "Education · Technology",
+      "plaintiff": "Proposition",
+      "defendant": "Opposition",
+      "sides": {
+        "plaintiff": "Proposition",
+        "defendant": "Opposition"
+      },
+      "verdicts": [
+        "The motion carries",
+        "The motion falls"
+      ],
+      "standard": "which team made the more persuasive case, weighing argument, evidence and rebuttal",
+      "summary": "Several countries and school systems have restricted phones during the school day, citing attention, bullying and mental health. Critics say bans are hard to enforce, cut pupils off from parents, and treat a habit problem as a hardware problem. The motion asks whether schools should ban smartphones for pupils during the school day.",
+      "facts": [
+        "Most pupils aged 12 and over carry a smartphone to school.",
+        "Several national and state education systems have introduced some form of phone restriction.",
+        "Schools differ widely in how they enforce existing phone rules.",
+        "Parents often cite safety and contact as reasons for children carrying phones."
+      ],
+      "evidence": [
+        "Source A: A teachers' survey in which most respondents said phones disrupt lessons",
+        "Source B: A school-level study reporting modest test-score gains after a phone ban, strongest for lower-achieving pupils",
+        "Source C: A review finding mixed and generally small effects of bans on wellbeing",
+        "Source D: Parent surveys showing strong support for contact during emergencies"
+      ],
+      "plaintiff_theory": "Phones in pockets are a constant pull on attention and a channel for bullying that follows pupils through the day. A clear ban is easier to enforce than case-by-case rules, gives teachers back control of the room, and helps the pupils who struggle most. Parents can still reach the school office.",
+      "defense_theory": "A ban treats the symptom, not the habit. Effects on wellbeing are small and mixed, enforcement eats teacher time, and pupils lose the chance to learn responsible use with adult guidance. Schools should teach digital discipline and use targeted rules, such as phones away in lessons, rather than a blanket ban.",
+      "elements": "The panel weighs whether the benefits of a ban for learning and wellbeing outweigh its costs to safety, autonomy and teaching time.",
+      "next_step": "The result is recorded in the society's minutes.",
+      "plaintiff_witness": {
+        "name": "Ms. Grace Mensah",
+        "label": "MS. MENSAH",
+        "role": "a secondary-school head teacher who introduced a phone ban three years ago",
+        "knowledge": "You ran a school of 1,100 pupils that introduced a full-day phone ban three years ago. Teachers reported calmer lessons and fewer bullying incidents reported through messaging apps. Exam results rose modestly, most for lower-attaining pupils. Parents call the office in emergencies.",
+        "testimony": "Three years ago my school locked phones away for the whole day. Lessons became calmer within weeks. Reports of online bullying during the day fell sharply, and our lowest-attaining pupils made the biggest gains. Parents who need their child call the office, and it works.",
+        "weakness": "Your results come from one school, and you introduced other reforms the same year.",
+        "weakness_q": "your results come from one school that changed other things the same year?",
+        "admission": "Yes, it is one school, and we changed our homework policy the same year.",
+        "admitted": "her results come from one school that changed other policies at the same time"
+      },
+      "defense_witness": {
+        "name": "Dr. Leo Fischer",
+        "label": "DR. FISCHER",
+        "role": "a child psychologist who studies adolescents and technology",
+        "knowledge": "You research adolescent wellbeing and technology. Reviews of phone bans find mixed, generally small effects on wellbeing. Teaching self-regulation produces more durable habits than removal. You agree heavy use is linked to poorer sleep and attention.",
+        "testimony": "The research on bans is mixed: effects on wellbeing are small and inconsistent. What lasts is self-regulation, which pupils only learn by practising it with adults around them. Removing phones for seven hours does nothing for the other seventeen.",
+        "weakness": "You agree that heavy phone use is linked to poorer sleep and attention in teenagers.",
+        "weakness_q": "you agree heavy phone use harms teenagers' attention and sleep?",
+        "admission": "Yes, heavy use is linked to poorer sleep and attention.",
+        "admitted": "heavy phone use is linked to poorer sleep and attention"
+      },
+      "authorities": []
+    },
+    {
+      "id": "motion-ai-jobs",
+      "system": "debate",
+      "title": "This House believes AI will create more jobs than it destroys",
+      "docket": "Motion 2",
+      "kind": "Economy · Technology",
+      "plaintiff": "Proposition",
+      "defendant": "Opposition",
+      "sides": {
+        "plaintiff": "Proposition",
+        "defendant": "Opposition"
+      },
+      "verdicts": [
+        "The motion carries",
+        "The motion falls"
+      ],
+      "standard": "which team made the more persuasive case, weighing argument, evidence and rebuttal",
+      "summary": "Generative AI can now draft text, write code and handle customer queries. Optimists point to past waves of automation that created more work than they removed. Pessimists argue this wave is faster and reaches cognitive work, so displaced workers may not find new roles. The motion asks whether, on balance, AI will create more jobs than it destroys.",
+      "facts": [
+        "Earlier waves of automation, from mechanised farming to computers, were followed by growth in total employment.",
+        "Generative AI can perform parts of many office tasks.",
+        "Adoption of AI tools across firms is uneven.",
+        "New job titles linked to AI have appeared in recent years."
+      ],
+      "evidence": [
+        "Source A: Historical data showing most of today's jobs did not exist in 1940",
+        "Source B: An estimate that a large share of tasks in many occupations is exposed to automation",
+        "Source C: Firm surveys reporting productivity gains from AI assistants, largest for less experienced workers",
+        "Source D: Reports of hiring freezes in some customer-service and content roles"
+      ],
+      "plaintiff_theory": "Every major technology has destroyed tasks, not work. Productivity gains lower prices, raise demand and create new industries, and AI is already creating roles nobody predicted. Exposure is not replacement: most jobs will be reshaped, with AI handling parts of them.",
+      "defense_theory": "This time the speed and breadth are different. AI reaches cognitive work across the economy at once, faster than people can retrain, and the new roles are fewer and demand different skills. Counting jobs created somewhere else, decades later, is no comfort to those displaced now.",
+      "elements": "The panel weighs the likely net effect on jobs, including speed of change and who bears the cost, not only the long-run total.",
+      "next_step": "The result is recorded in the society's minutes.",
+      "plaintiff_witness": {
+        "name": "Dr. Amara Osei",
+        "label": "DR. OSEI",
+        "role": "a labour economist who studies technology and employment",
+        "knowledge": "You study how technology changes employment. Historically, automation has shifted work between tasks and sectors and total employment has grown. Studies of AI assistants show productivity gains, largest for less experienced workers. New roles such as AI trainers and evaluators are growing.",
+        "testimony": "In every wave of automation I have studied, technology removed tasks and created new ones, and total employment grew. With AI assistants we already see the least experienced workers gaining the most productivity. New roles are appearing that did not exist five years ago.",
+        "weakness": "Historical transitions took decades, and some workers never recovered their earnings.",
+        "weakness_q": "past transitions took decades and many displaced workers never recovered their earnings?",
+        "admission": "Yes, past transitions took decades and some displaced workers never recovered.",
+        "admitted": "past transitions took decades and some displaced workers never recovered"
+      },
+      "defense_witness": {
+        "name": "Ms. Rosa Lindqvist",
+        "label": "MS. LINDQVIST",
+        "role": "a workforce consultant who advises firms adopting AI",
+        "knowledge": "You advise companies adopting AI. Several of your clients froze hiring in support and content roles after adopting AI tools. Retraining programmes you have seen reach only a minority of affected staff. You have also seen new internal roles created to manage AI systems.",
+        "testimony": "I sit in the rooms where these decisions are made. When a support team adopts AI, the first move is a hiring freeze, and the second is not renewing contracts. Retraining reaches a minority. The new roles exist, but there are a handful of them for every team that shrinks.",
+        "weakness": "You have also seen your clients create new roles to manage and check AI systems.",
+        "weakness_q": "your own clients have created new roles to manage AI systems?",
+        "admission": "Yes, some clients have created new roles to manage and check AI systems.",
+        "admitted": "her own clients have created new roles to manage AI systems"
+      },
+      "authorities": []
+    },
+    {
+      "id": "motion-board-exams",
+      "system": "debate",
+      "title": "This House would replace board exams with continuous assessment",
+      "docket": "Motion 3",
+      "kind": "Education · India",
+      "plaintiff": "Proposition",
+      "defendant": "Opposition",
+      "sides": {
+        "plaintiff": "Proposition",
+        "defendant": "Opposition"
+      },
+      "verdicts": [
+        "The motion carries",
+        "The motion falls"
+      ],
+      "standard": "which team made the more persuasive case, weighing argument, evidence and rebuttal",
+      "summary": "In India, Class 10 and Class 12 board examinations carry enormous weight for college admission. Supporters say they are objective and the same for everyone. Critics say they reward memorisation, cause severe stress, and feed a coaching industry. The motion asks whether board exams should be replaced by continuous assessment through the school years.",
+      "facts": [
+        "Board exam results strongly influence college admissions in India.",
+        "National education policy has recommended reducing the high-stakes nature of board exams.",
+        "Schools vary widely in resources and in grading standards.",
+        "A large private coaching industry prepares students for exams."
+      ],
+      "evidence": [
+        "Source A: Student surveys reporting high exam-related stress",
+        "Source B: A study finding continuous assessment improved retention of concepts in pilot schools",
+        "Source C: Evidence of grade inflation in internal school assessments",
+        "Source D: Policy recommendations to make board exams lower-stakes"
+      ],
+      "plaintiff_theory": "One set of exams on a few days decides a student's future, rewards rote learning and drives a stressful coaching culture. Continuous assessment measures understanding over time, lowers stress, and matches the direction of national education policy.",
+      "defense_theory": "Board exams are the one common, anonymous yardstick in a country of very unequal schools. Continuous assessment hands grading to individual schools, invites inflation and favouritism, and hurts students from weaker schools most. Reform the exams; do not abolish them.",
+      "elements": "The panel weighs learning, fairness across unequal schools and student wellbeing.",
+      "next_step": "The result is recorded in the society's minutes.",
+      "plaintiff_witness": {
+        "name": "Mrs. Lakshmi Narayan",
+        "label": "MRS. NARAYAN",
+        "role": "a school principal who ran a continuous-assessment pilot",
+        "knowledge": "You ran a continuous-assessment pilot in your school for four years. Students retained concepts better and reported less stress. Teachers needed training and moderation to grade consistently.",
+        "testimony": "For four years my school assessed students through projects, tests and coursework across the year instead of one final exam. They understood more, remembered more, and stopped seeing learning as a single day of panic.",
+        "weakness": "Your pilot needed extensive teacher training and outside moderation to keep grades consistent.",
+        "weakness_q": "your pilot only worked with extensive teacher training and outside moderation?",
+        "admission": "Yes, it needed serious teacher training and outside moderation.",
+        "admitted": "the pilot needed extensive teacher training and outside moderation"
+      },
+      "defense_witness": {
+        "name": "Mr. Arjun Bhatia",
+        "label": "MR. BHATIA",
+        "role": "a former state examinations official",
+        "knowledge": "You ran board examinations for a state for over a decade. Anonymous common exams let a student from a small-town school compete on equal terms. You have seen internal marks inflated at some schools. You agree the exams over-reward memorisation in their current form.",
+        "testimony": "For twelve years I ran the board exams in my state. A child from a village school writes the same paper as a child from the best school in the capital, marked by someone who does not know either of them. Take that away and grades depend on which school you can afford.",
+        "weakness": "You agree that the current exams over-reward memorisation.",
+        "weakness_q": "the current board exams reward memorisation over understanding?",
+        "admission": "Yes, in their current form the exams reward memorisation too much.",
+        "admitted": "the current exams reward memorisation too much"
+      },
+      "authorities": []
     }
   ],
   "micro": {
@@ -690,6 +954,10 @@
     "chief": {
       "label": "Examination-in-chief",
       "style": "Leading questions are not permitted. Use open questions that let the witness prove the facts in issue."
+    },
+    "crossfire": {
+      "label": "Crossfire",
+      "style": "Ask short, pointed questions that test the speaker's evidence and expose the weakest link in their argument. No speeches."
     }
   },
   "systems": {
@@ -1074,6 +1342,230 @@
           "instruction": "Pronounce the judgment. Briefly summarise the evidence, decide each point for determination with reasons, apply the authorities provided (cite them exactly), and state the operative order. End with a final line in exactly this form: VERDICT: <one of {{case.verdicts|or}}>",
           "mock": "I have heard both sides and considered the evidence. The testimony of {{case.plaintiff_witness.name}} was consistent in chief, but in cross-examination it emerged that {{case.plaintiff_witness.admitted}}. Against this, the defence witness admitted that {{case.defense_witness.admitted}}. Applying {{authority_cites.0}}, and weighing the evidence on the standard of {{case.standard}}, the point is answered accordingly. {{case.next_step}}\nVERDICT: {{mock.verdict}}"
         }
+      ]
+    },
+    "debate": {
+      "label": "Debate · Oxford-style",
+      "mode": "debate",
+      "court": {
+        "name": "The Harbor Debating Society",
+        "courtroom": "Main Hall"
+      },
+      "address": "Chair",
+      "has_jury": true,
+      "objections": false,
+      "verdict_eyebrow": "THE PANEL DECLARES",
+      "conventions": "This is a formal Oxford-style debate before a live audience and an adjudication panel of three. The Proposition argues for the motion, the Opposition against it. Address the moderator as \"Chair\". Speakers refer to opponents as \"the Proposition\" or \"the Opposition\". Rely on argument and on the sources on the table; never invent statistics or studies.",
+      "objection_grounds": "",
+      "prompts": {
+        "system": "You are {{role.name}}, {{role.title}}, in a simulated formal debate used for education and debate practice. Every person in it is fictional.\n\nYOUR PERSONA: {{persona}}\n\n{{brief}}\n\nRULES:\n- Speak only as {{role.name}}. Never write lines for anyone else.\n- Output only the words you say aloud: no stage directions, no headings, no speaker label, no markdown.\n- Stay consistent with the briefing and with what has already been said. Never invent statistics, studies or quotes beyond the sources on the table.\n- Stay in character for the whole debate."
+      },
+      "brief": {
+        "caption": "MOTION: {{case.title}} ({{case.kind}}). The {{sides.plaintiff}} argues for the motion; the {{sides.defendant}} argues against it. The panel decides on {{case.standard}}. Possible outcomes: {{case.verdicts|or}}.",
+        "public": "BACKGROUND:\n{{case.summary}}\n\nFACTS BOTH TEAMS ACCEPT:\n{{case.facts|bullets}}\n\nSOURCES ON THE TABLE (either side may use these):\n{{case.evidence|bullets}}",
+        "plaintiff_strategy": "YOUR TEAM'S CASE (private to your team):\n{{case.plaintiff_theory}}",
+        "defense_strategy": "YOUR TEAM'S CASE (private to your team):\n{{case.defense_theory}}",
+        "plaintiff_witness": "YOUR EXPERTISE, as {{case.plaintiff_witness.name}} ({{case.plaintiff_witness.role}}), speaking for the {{sides.plaintiff}}:\n{{case.plaintiff_witness.knowledge}}\n\nA limitation of your evidence that you will concede honestly if pressed directly: {{case.plaintiff_witness.weakness}}",
+        "defense_witness": "YOUR EXPERTISE, as {{case.defense_witness.name}} ({{case.defense_witness.role}}), speaking for the {{sides.defendant}}:\n{{case.defense_witness.knowledge}}\n\nA limitation of your evidence that you will concede honestly if pressed directly: {{case.defense_witness.weakness}}",
+        "jury": "You are the adjudication panel. Judge only what was said in the debate itself: argument, evidence, rebuttal and the answers given in crossfire. Ignore anything not said in the room.",
+        "system": "FORMAT AND CONVENTIONS: {{system.court.name}}, {{system.court.courtroom}}. {{system.conventions}}"
+      },
+      "micro": {
+        "question": {
+          "instruction": "Crossfire with {{witness.name}}, question {{exam.round}} of at most {{exam.max_rounds}}. Ask exactly ONE short, pointed question. {{exam.style}} If you have nothing further, say only: \"No further questions, Chair.\""
+        },
+        "answer": {
+          "instruction": "Answer {{examiner.name}}'s question directly, in the first person, from your own expertise. Concede honestly what you must, then make one brief point for your side."
+        }
+      },
+      "roles": {
+        "judge": {
+          "name": "Dr. Helen Achebe",
+          "title": "Moderator",
+          "label": "THE CHAIR",
+          "persona_set": "moderator",
+          "default_persona": "fair",
+          "look": {
+            "skin": "#d9a77f",
+            "hair": "#3a2a20",
+            "hairStyle": "bun",
+            "outfit": "#2b3245",
+            "accent": "#e9ecf2",
+            "glasses": true
+          }
+        },
+        "clerk": {
+          "name": "Sam Ortiz",
+          "title": "Timekeeper",
+          "label": "TIMEKEEPER",
+          "persona_set": "timekeeper",
+          "default_persona": "crisp",
+          "look": {
+            "skin": "#c68e64",
+            "hair": "#2b1b14",
+            "hairStyle": "crop",
+            "outfit": "#3b3f48",
+            "accent": "#d9dde3"
+          }
+        },
+        "plaintiff_counsel": {
+          "name": "Priya Raman",
+          "title": "Lead speaker for the {{sides.plaintiff}}",
+          "label": "PROPOSITION",
+          "persona_set": "debater",
+          "default_persona": "closer"
+        },
+        "defense_counsel": {
+          "name": "Marcus Hale",
+          "title": "Lead speaker for the {{sides.defendant}}",
+          "label": "OPPOSITION",
+          "persona_set": "debater",
+          "default_persona": "analyst"
+        },
+        "plaintiff_witness": {
+          "persona_set": "expert",
+          "default_persona": "careful"
+        },
+        "defense_witness": {
+          "persona_set": "expert",
+          "default_persona": "advocate"
+        },
+        "jury": {
+          "name": "Prof. Anil Kapoor",
+          "title": "Chair of the adjudication panel",
+          "label": "THE PANEL",
+          "persona_set": "panel",
+          "default_persona": "balanced"
+        }
+      },
+      "procedure": [
+        {
+          "id": "call",
+          "phase": "Welcome",
+          "speaker": "clerk",
+          "max_words": 60,
+          "instruction": "Welcome the audience to {{system.court.name}}, read out the motion, state that each speaker is timed, and hand over to the Chair, {{roles.judge.name}}.",
+          "mock": "Good evening and welcome to {{system.court.name}}. Tonight's motion: {{case.title}}. Every speaker is timed, and I will signal when time is up. Please welcome your Chair, {{roles.judge.name}}."
+        },
+        {
+          "id": "open_court",
+          "phase": "The Chair opens",
+          "speaker": "judge",
+          "max_words": 110,
+          "instruction": "Open the debate. Introduce the motion in neutral terms, introduce both lead speakers and their experts, explain the format (opening speeches, expert evidence with crossfire, closing speeches, then the panel's decision), and invite the {{sides.plaintiff}} to open.",
+          "mock": "Thank you, {{roles.clerk.name}}. The motion is: {{case.title}}. For the {{sides.plaintiff}}, {{roles.plaintiff_counsel.name}} with {{case.plaintiff_witness.name}}; for the {{sides.defendant}}, {{roles.defense_counsel.name}} with {{case.defense_witness.name}}. We will hear opening speeches, then each expert under crossfire, then closing speeches, and finally the panel's decision. {{roles.plaintiff_counsel.name}}, the floor is yours."
+        },
+        {
+          "id": "p_open",
+          "phase": "Opening speech · {{sides.plaintiff}}",
+          "speaker": "plaintiff_counsel",
+          "max_words": 170,
+          "instruction": "Deliver the opening speech for the {{sides.plaintiff}}. Define the motion, set out your two or three main arguments, and preview what your expert will show.",
+          "mock": "Thank you, Chair. {{case.plaintiff_theory}} You will hear from {{case.plaintiff_witness.name}}, who has seen this first-hand. For all these reasons, I beg to propose."
+        },
+        {
+          "id": "d_open",
+          "phase": "Opening speech · {{sides.defendant}}",
+          "speaker": "defense_counsel",
+          "max_words": 170,
+          "instruction": "Deliver the opening speech for the {{sides.defendant}}. Respond to the {{sides.plaintiff}}'s framing, set out your two or three main arguments, and preview what your expert will show.",
+          "mock": "Thank you, Chair. The {{sides.plaintiff}} offers a simple answer to a hard problem. {{case.defense_theory}} {{case.defense_witness.name}} will show you why. I beg to oppose."
+        },
+        {
+          "id": "pw_speech",
+          "phase": "Expert evidence · {{case.plaintiff_witness.name}}",
+          "speaker": "plaintiff_witness",
+          "max_words": 130,
+          "instruction": "Give your expert evidence for the {{sides.plaintiff}} in a short speech: what you have seen or studied, and what it means for the motion.",
+          "mock": "{{case.plaintiff_witness.testimony}}",
+          "on_stand": "plaintiff_witness"
+        },
+        {
+          "id": "pw_cross",
+          "type": "exam",
+          "kind": "crossfire",
+          "examiner": "defense_counsel",
+          "witness": "plaintiff_witness",
+          "opponent": "plaintiff_counsel",
+          "max_rounds": 2,
+          "phase": "Crossfire · {{case.plaintiff_witness.name}}",
+          "mock": {
+            "questions": [
+              "Your evidence comes from one setting. Why should the house generalise from it?",
+              "Isn't it true that {{case.plaintiff_witness.weakness_q}}"
+            ],
+            "answers": [
+              "Because the pattern is consistent, and the sources on the table point the same way.",
+              "{{case.plaintiff_witness.admission}} But that does not change the main finding."
+            ]
+          }
+        },
+        {
+          "id": "dw_speech",
+          "phase": "Expert evidence · {{case.defense_witness.name}}",
+          "speaker": "defense_witness",
+          "max_words": 130,
+          "instruction": "Give your expert evidence for the {{sides.defendant}} in a short speech: what you have seen or studied, and what it means for the motion.",
+          "mock": "{{case.defense_witness.testimony}}",
+          "on_stand": "defense_witness"
+        },
+        {
+          "id": "dw_cross",
+          "type": "exam",
+          "kind": "crossfire",
+          "examiner": "plaintiff_counsel",
+          "witness": "defense_witness",
+          "opponent": "defense_counsel",
+          "max_rounds": 2,
+          "phase": "Crossfire · {{case.defense_witness.name}}",
+          "mock": {
+            "questions": [
+              "You accept the problem is real. What is your alternative, concretely?",
+              "Isn't it true that {{case.defense_witness.weakness_q}}"
+            ],
+            "answers": [
+              "Targeted measures that fix the harm without the costs of the motion.",
+              "{{case.defense_witness.admission}} That is exactly why the answer has to be targeted."
+            ]
+          }
+        },
+        {
+          "id": "d_close",
+          "phase": "Closing speech · {{sides.defendant}}",
+          "speaker": "defense_counsel",
+          "max_words": 150,
+          "instruction": "Deliver the closing speech for the {{sides.defendant}}. Summarise the clash, use the concessions made in crossfire, and tell the panel why the motion should fall.",
+          "mock": "Chair, the {{sides.plaintiff}}'s own expert conceded that {{case.plaintiff_witness.admitted}}. {{case.defense_theory}} The motion should fall."
+        },
+        {
+          "id": "p_close",
+          "phase": "Closing speech · {{sides.plaintiff}}",
+          "speaker": "plaintiff_counsel",
+          "max_words": 150,
+          "instruction": "Deliver the closing speech for the {{sides.plaintiff}}, with the last word. Summarise the clash, use the concessions made in crossfire, and tell the panel why the motion should carry.",
+          "mock": "Chair, the {{sides.defendant}}'s own expert conceded that {{case.defense_witness.admitted}}. The problem is real and the alternative is vague. {{case.plaintiff_theory}} I urge the house to carry the motion."
+        },
+        {
+          "id": "deliberate",
+          "phase": "Panel decision",
+          "speaker": "jury",
+          "max_words": 170,
+          "verdict": true,
+          "instruction": "Report the decision of the three-person panel. Name the strongest point for each side and the clash that decided it, mention any split, and state the vote. End with a final line in exactly this form: VERDICT: <one of {{case.verdicts|or}}>",
+          "mock": "Chair, the panel has reached its decision. We credited the {{sides.plaintiff}} for {{case.plaintiff_witness.name}}'s evidence, and the {{sides.defendant}} for drawing out that {{case.plaintiff_witness.admitted}}. The deciding clash was over whether the harm justifies the remedy. The vote was {{mock.vote}}.\nVERDICT: {{mock.verdict}}"
+        },
+        {
+          "id": "judgment",
+          "phase": "Result",
+          "speaker": "judge",
+          "max_words": 90,
+          "instruction": "Announce the panel's result to the audience, thank both teams and their experts, and close the debate.",
+          "mock": "Thank you to the panel. The result: {{mock.verdict}}. Please thank both teams and their experts for a debate of real quality. This debate is closed."
+        }
+      ],
+      "mock_votes": [
+        "2 to 1",
+        "3 to 0"
       ]
     }
   }
