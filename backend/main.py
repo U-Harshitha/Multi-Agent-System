@@ -111,7 +111,7 @@ def _batch_allowed() -> None:
 
 
 @app.api_route("/api/health", methods=["GET", "HEAD"])
-def health(request: Request, models: int = 0, probe: str = ""):
+def health(request: Request, models: int = 0, probe: str = "", catalog: int = 0):
     """Liveness. With ?models=1, also sends one tiny prompt to each configured model and
     reports which answer (and which model actually answered, after any automatic fallback)."""
     config = server_config()
@@ -135,6 +135,16 @@ def health(request: Request, models: int = 0, probe: str = ""):
                                  "error": " ".join(g for g in code.groups() if g) if code else _public_error(str(exc))}
             seen[key]["roles"].append(rid)
         out["models"] = list(seen.values())
+    if catalog:
+        # The provider's own list of model ids (OpenAI-compatible GET /models).
+        _limit(request)
+        adapter = get_adapter(model)
+        try:
+            import requests
+            r = requests.get(f"{adapter.base_url}/models", headers={"Authorization": f"Bearer {adapter.api_key}"}, timeout=20)
+            out["catalog"] = sorted(m.get("id", "") for m in r.json().get("data", [])) if r.status_code == 200 else f"error {r.status_code}"
+        except Exception:  # noqa: BLE001
+            out["catalog"] = "unavailable"
     if probe and model.get("provider"):
         # Try other model names on the server's own provider (no endpoints or keys from the client).
         out["probe"] = {}
