@@ -111,7 +111,7 @@ def _batch_allowed() -> None:
 
 
 @app.api_route("/api/health", methods=["GET", "HEAD"])
-def health(request: Request, models: int = 0):
+def health(request: Request, models: int = 0, probe: str = ""):
     """Liveness. With ?models=1, also sends one tiny prompt to each configured model and
     reports which answer (and which model actually answered, after any automatic fallback)."""
     config = server_config()
@@ -135,6 +135,18 @@ def health(request: Request, models: int = 0):
                                  "error": " ".join(g for g in code.groups() if g) if code else _public_error(str(exc))}
             seen[key]["roles"].append(rid)
         out["models"] = list(seen.values())
+    if probe and model.get("provider"):
+        # Try other model names on the server's own provider (no endpoints or keys from the client).
+        out["probe"] = {}
+        for name in [n.strip() for n in probe.split(",") if n.strip()][:8]:
+            _limit(request)
+            adapter = get_adapter({"provider": model["provider"], "model": name[:100], "fallbacks": []})
+            try:
+                text = adapter.chat("", [{"role": "user", "content": "Reply with the single word OK."}], max_tokens=8)
+                out["probe"][name] = "ok: " + text[:20]
+            except Exception as exc:  # noqa: BLE001
+                code = re.match(r"\S+ (\d{3})(?: (\w+))?", str(exc))
+                out["probe"][name] = " ".join(g for g in code.groups() if g) if code else _public_error(str(exc))
     return out
 
 
@@ -235,6 +247,8 @@ def _public_error(error: Optional[str]) -> Optional[str]:
         return "the model is busy (rate limited)"
     if "model_not_found" in error or "decommission" in error.lower():
         return "the configured model has been retired by the provider"
+    if "declined" in error:
+        return "the model declined to answer"
     if "not set" in error:
         return "no model key is configured on the server"
     if "timed out" in error.lower() or "timeout" in error.lower():

@@ -26,7 +26,7 @@ def model_timeout() -> float:
         return 40.0
 
 
-def post_with_retry(url: str, headers: Dict[str, str], body: Dict[str, Any], label: str):
+def post_with_retry(url: str, headers: Dict[str, str], body: Dict[str, Any], label: str, retry: bool = True):
     """POST to a model API. One retry on rate limits and transient server errors,
     waiting at most a few seconds so a visitor is never left hanging."""
     import requests  # local import keeps the module importable without requests
@@ -38,7 +38,7 @@ def post_with_retry(url: str, headers: Dict[str, str], body: Dict[str, Any], lab
             raise AdapterError(f"{label} timed out") from exc
         except requests.RequestException as exc:
             raise AdapterError(f"{label} unreachable: {exc}") from exc
-        if resp.status_code in (429, 500, 502, 503, 529) and attempt == 0:
+        if resp.status_code in (429, 500, 502, 503, 529) and attempt == 0 and retry:
             try:
                 wait = float(resp.headers.get("retry-after", "2"))
             except ValueError:

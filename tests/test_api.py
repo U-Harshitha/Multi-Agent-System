@@ -207,3 +207,44 @@ class TestModelFallback(unittest.TestCase):
         r = TestClient(app).get("/api/health?models=1")
         self.assertEqual(r.status_code, 200)
         self.assertTrue(r.json()["models"])
+
+
+class TestModelRotation(unittest.TestCase):
+    def _run(self, replies):
+        from unittest import mock
+        from models import openai_adapter
+        from models.openai_adapter import GroqAdapter
+        calls = []
+
+        class Resp:
+            def __init__(self, status, payload):
+                self.status_code, self._p, self.text, self.headers = status, payload, json.dumps(payload), {}
+
+            def json(self):
+                return self._p
+
+        def fake_post(url, headers, json=None, timeout=None):
+            calls.append(json["model"])
+            status, content = replies[json["model"]]
+            return Resp(status, {"choices": [{"message": {"content": content}}]} if status == 200 else {"error": {"code": "rate_limit_exceeded"}})
+
+        openai_adapter._DEAD.clear()
+        a = GroqAdapter("a", api_key="x", fallbacks=["b", "c"])
+        with mock.patch("requests.post", fake_post), mock.patch("time.sleep"):
+            try:
+                return a.chat("", [{"role": "user", "content": "hi"}]), a.last_model, calls
+            except Exception as exc:  # noqa: BLE001
+                return str(exc), None, calls
+
+    def test_rate_limited_model_hands_over(self):
+        text, used, calls = self._run({"a": (429, ""), "b": (200, "Objection, Your Honor."), "c": (200, "x")})
+        self.assertEqual((text, used, calls), ("Objection, Your Honor.", "b", ["a", "b"]))
+
+    def test_refusal_hands_over(self):
+        text, used, _ = self._run({"a": (200, "I'm sorry, but I can't comply with that."), "b": (200, "Thank you, Chair."), "c": (200, "x")})
+        self.assertEqual((text, used), ("Thank you, Chair.", "b"))
+
+    def test_all_busy(self):
+        text, used, calls = self._run({"a": (429, ""), "b": (429, ""), "c": (429, "")})
+        self.assertIn("429", text)
+        self.assertEqual(calls, ["a", "b", "c", "c"])  # only the last model waits and retries

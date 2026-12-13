@@ -77,8 +77,16 @@ export function serverGenerate(caseFile: CaseFile, custom: boolean, overrides: R
     try {
       const body = { ...(custom ? { case: caseFile } : { case_id: caseFile.id }), roles: overrides, step: step.id, micro, exam,
         transcript: turns.map((t) => ({ label: t.label, text: t.text })) };
-      const r = await fetch(apiUrl('turn'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+      const post = () => fetch(apiUrl('turn'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
         signal: withTimeout(signal, 75000) });
+      let r = await post();
+      const wait = Number(r.headers.get('retry-after') || 0);
+      if (r.status === 429 && wait > 0 && wait <= 20) {
+        // Over the per-minute limit: wait it out once rather than dropping to a scripted line.
+        await new Promise<void>((res) => { const t = setTimeout(res, wait * 1000); signal.addEventListener('abort', () => { clearTimeout(t); res(); }, { once: true }); });
+        if (signal.aborted) return { text: '' };
+        r = await post();
+      }
       if (!r.ok) return { text: mock, fallback: true, error: await detail(r) };
       const out = await r.json();
       return out?.text ? out : { ...out, text: mock, fallback: true, error: out?.error || 'empty reply' };

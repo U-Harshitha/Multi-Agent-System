@@ -11,6 +11,7 @@ log = logging.getLogger("courtroom.models")
 # Models the provider has rejected as unknown or retired, per process: (base_url, model) -> reason.
 _DEAD: Dict[Tuple[str, str], str] = {}
 _DEAD_LOCK = threading.Lock()
+_REFUSAL = re.compile(r"^\W*(I['’]?m sorry|I am sorry|sorry, (but )?I can|I can(?:not|['’]t) (?:help|comply|assist|do that|provide))", re.I)
 _MODEL_GONE = re.compile(r"decommission|deprecat|not.?found|does not exist|no longer|not supported|invalid.?model|unknown model", re.I)
 
 
@@ -42,7 +43,7 @@ class OpenAICompatAdapter(LLMAdapter):
         self.base_url = (options.get("base_url") or self.default_base_url).rstrip("/")
         self.api_key = options.get("api_key") or os.getenv(self.api_key_env, "")
         env = [m.strip() for m in os.getenv("COURT_MODEL_FALLBACKS", "").split(",") if m.strip()]
-        self.fallbacks = options.get("fallbacks") or env or list(self.default_fallbacks)
+        self.fallbacks = list(options["fallbacks"]) if "fallbacks" in options else (env or list(self.default_fallbacks))
         self.last_model: Optional[str] = None
 
     def candidates(self) -> List[str]:
@@ -67,29 +68,44 @@ class OpenAICompatAdapter(LLMAdapter):
         models = self.candidates()
         if not models:
             raise AdapterError(f"{self.provider} 404 model_not_found: every configured model was rejected")
-        for model in models:
+        busy = None
+        for i, model in enumerate(models):
             body = {"model": model, "messages": msgs, "temperature": temperature, "max_tokens": max_tokens}
             if "gpt-oss" in model:
                 # Reasoning models spend tokens thinking first; keep it short and leave room for the answer.
                 body.update(reasoning_effort="low", max_tokens=max_tokens + 1024)
-            resp = post_with_retry(f"{self.base_url}/chat/completions", headers, body, self.provider)
+            # Only the last candidate waits and retries on a rate limit; otherwise move on to the next model.
+            resp = post_with_retry(f"{self.base_url}/chat/completions", headers, body, self.provider,
+                                   retry=i == len(models) - 1)
             if resp.status_code in (400, 404) and _MODEL_GONE.search(resp.text or "") and "model" in (resp.text or "").lower():
                 # The provider retired or does not know this model: remember that and try the next one.
                 with _DEAD_LOCK:
                     _DEAD[(self.base_url, model)] = f"{resp.status_code} {_error_code(resp)}".strip()
                 log.warning("%s rejected model %s (%s); trying a fallback", self.provider, model, resp.text[:200])
                 continue
-            break
-        else:
-            raise AdapterError(f"{self.provider} 404 model_not_found: every configured model was rejected")
-        if resp.status_code != 200:
-            raise AdapterError(f"{self.provider} {resp.status_code} {_error_code(resp)}: {resp.text[:300]}")
-        self.last_model = model
-        try:
-            text = resp.json()["choices"][0]["message"].get("content") or ""
-        except (ValueError, KeyError, IndexError, TypeError) as exc:
-            raise AdapterError(f"{self.provider} returned an unexpected response") from exc
-        return re.sub(r"<think>.*?</think>", "", text, flags=re.S).strip()
+            if resp.status_code == 429:
+                # This model's rate limit is spent: each model has its own, so try the next one.
+                busy = resp
+                continue
+            if resp.status_code != 200:
+                raise AdapterError(f"{self.provider} {resp.status_code} {_error_code(resp)}: {resp.text[:300]}")
+            try:
+                text = resp.json()["choices"][0]["message"].get("content") or ""
+            except (ValueError, KeyError, IndexError, TypeError) as exc:
+                raise AdapterError(f"{self.provider} returned an unexpected response") from exc
+            text = re.sub(r"<think>.*?</think>", "", text, flags=re.S).strip()
+            if not text or (len(text) < 160 and _REFUSAL.search(text)):
+                # An empty reply or a misfired refusal (it happens on role-play): let another model try.
+                log.warning("%s model %s gave no usable reply: %r", self.provider, model, text[:80])
+                busy = busy or resp
+                continue
+            self.last_model = model
+            return text
+        if busy is not None and busy.status_code == 429:
+            raise AdapterError(f"{self.provider} 429 rate_limited: {busy.text[:200]}")
+        if busy is not None:
+            raise AdapterError(f"{self.provider} declined to answer")
+        raise AdapterError(f"{self.provider} 404 model_not_found: every configured model was rejected")
 
 
 class OpenAIAdapter(OpenAICompatAdapter):
