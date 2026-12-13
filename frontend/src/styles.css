@@ -60,7 +60,7 @@ select, input, textarea { background: var(--panel); border: 1px solid var(--rule
 textarea { width: 100%; resize: vertical; }
 button { cursor: pointer; border-radius: 3px; border: 1px solid var(--rule); background: var(--panel); padding: 8px 14px; }
 button:disabled { opacity: .5; cursor: not-allowed; }
-button.primary { background: var(--seal); color: #fff; border-color: var(--seal); font-weight: 600; letter-spacing: .02em; box-shadow: inset 0 -2px 0 var(--bourbon); }
+button.primary { background: var(--defense); color: var(--paper); border-color: var(--defense); font-weight: 600; letter-spacing: .02em; box-shadow: inset 0 -2px 0 var(--bourbon); }
 button.primary:hover:not(:disabled) { filter: brightness(1.15); }
 button.danger { background: #7b2d3b; color: #fff; border-color: transparent; font-weight: 600; }
 button.link { border: none; background: none; padding: 4px 0; color: var(--brass); text-decoration: underline; text-underline-offset: 3px; font-size: .85rem; }
