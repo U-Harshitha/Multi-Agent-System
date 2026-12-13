@@ -111,11 +111,31 @@ def _batch_allowed() -> None:
 
 
 @app.api_route("/api/health", methods=["GET", "HEAD"])
-def health():
+def health(request: Request, models: int = 0):
+    """Liveness. With ?models=1, also sends one tiny prompt to each configured model and
+    reports which answer (and which model actually answered, after any automatic fallback)."""
     config = server_config()
     model = config["roles"]["judge"]["model"]
     ok, _ = get_adapter(model).available()
-    return {"ok": True, "public": settings.PUBLIC, "provider": model.get("provider"), "models_ready": ok}
+    out: Dict[str, Any] = {"ok": True, "public": settings.PUBLIC, "provider": model.get("provider"), "models_ready": ok}
+    if models:
+        seen: Dict[str, Any] = {}
+        for rid, role in config["roles"].items():
+            m = role["model"]
+            key = f"{m.get('provider')}:{m.get('model')}"
+            if key not in seen:
+                _limit(request)
+                adapter = get_adapter(m)
+                try:
+                    adapter.chat("", [{"role": "user", "content": "Reply with the single word OK."}], max_tokens=8)
+                    seen[key] = {"model": m.get("model"), "ok": True, "answered_by": getattr(adapter, "last_model", None) or m.get("model"), "roles": []}
+                except Exception as exc:  # noqa: BLE001
+                    code = re.match(r"\S+ (\d{3})(?: (\w+))?", str(exc))
+                    seen[key] = {"model": m.get("model"), "ok": False, "roles": [],
+                                 "error": " ".join(g for g in code.groups() if g) if code else _public_error(str(exc))}
+            seen[key]["roles"].append(rid)
+        out["models"] = list(seen.values())
+    return out
 
 
 @app.get("/api/config")
@@ -193,7 +213,10 @@ def one_turn(req: TurnRequest, request: Request):
         out = orch.micro(step, req.micro, state, speaker, transcript)
     else:
         out = orch.turn(speaker, dict(step, phase=render(step["phase"], orch.ctx)), transcript)
-    model = orch.roles[speaker].get("model") or {}
+    model = dict(orch.roles[speaker].get("model") or {})
+    used = getattr(orch.agents[speaker].adapter, "last_model", None)
+    if used and not out["fallback"]:
+        model["model"] = used  # the model that actually answered (after any automatic fallback)
     log.info("turn case=%s step=%s micro=%s speaker=%s provider=%s fallback=%s ms=%d",
              orch.case.get("id"), req.step, req.micro or "-", speaker, model.get("provider"), out["fallback"],
              (time.time() - started) * 1000)
@@ -210,6 +233,8 @@ def _public_error(error: Optional[str]) -> Optional[str]:
         return None
     if "429" in error or "rate" in error.lower():
         return "the model is busy (rate limited)"
+    if "model_not_found" in error or "decommission" in error.lower():
+        return "the configured model has been retired by the provider"
     if "not set" in error:
         return "no model key is configured on the server"
     if "timed out" in error.lower() or "timeout" in error.lower():

@@ -1,8 +1,25 @@
+import logging
 import os
 import re
-from typing import Any, Dict, List, Tuple
+import threading
+from typing import Any, Dict, List, Optional, Tuple
 
 from .base_adapter import AdapterError, LLMAdapter, post_with_retry
+
+log = logging.getLogger("courtroom.models")
+
+# Models the provider has rejected as unknown or retired, per process: (base_url, model) -> reason.
+_DEAD: Dict[Tuple[str, str], str] = {}
+_DEAD_LOCK = threading.Lock()
+_MODEL_GONE = re.compile(r"decommission|deprecat|not.?found|does not exist|no longer|not supported|invalid.?model|unknown model", re.I)
+
+
+def _error_code(resp) -> str:
+    try:
+        err = resp.json().get("error", {})
+        return str(err.get("code") or err.get("type") or "")[:60] if isinstance(err, dict) else ""
+    except ValueError:
+        return ""
 
 
 class OpenAICompatAdapter(LLMAdapter):
@@ -18,10 +35,23 @@ class OpenAICompatAdapter(LLMAdapter):
     api_key_env = "OPENAI_COMPAT_API_KEY"
     requires_key = False
 
+    default_fallbacks: List[str] = []
+
     def __init__(self, model: str = None, **options: Any):
         super().__init__(model or "local-model", **options)
         self.base_url = (options.get("base_url") or self.default_base_url).rstrip("/")
         self.api_key = options.get("api_key") or os.getenv(self.api_key_env, "")
+        env = [m.strip() for m in os.getenv("COURT_MODEL_FALLBACKS", "").split(",") if m.strip()]
+        self.fallbacks = options.get("fallbacks") or env or list(self.default_fallbacks)
+        self.last_model: Optional[str] = None
+
+    def candidates(self) -> List[str]:
+        """The configured model first, then fallbacks, skipping models the provider has retired."""
+        out = []
+        for m in [self.model] + list(self.fallbacks):
+            if m and m not in out and (self.base_url, m) not in _DEAD:
+                out.append(m)
+        return out
 
     def available(self) -> Tuple[bool, str]:
         if self.requires_key and not self.api_key:
@@ -34,13 +64,27 @@ class OpenAICompatAdapter(LLMAdapter):
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
         msgs = ([{"role": "system", "content": system}] if system else []) + list(messages)
-        body = {"model": self.model, "messages": msgs, "temperature": temperature, "max_tokens": max_tokens}
-        if "gpt-oss" in (self.model or ""):
-            # Reasoning models spend tokens thinking first; keep it short and leave room for the answer.
-            body.update(reasoning_effort="low", max_tokens=max_tokens + 1024)
-        resp = post_with_retry(f"{self.base_url}/chat/completions", headers, body, self.provider)
+        models = self.candidates()
+        if not models:
+            raise AdapterError(f"{self.provider} 404 model_not_found: every configured model was rejected")
+        for model in models:
+            body = {"model": model, "messages": msgs, "temperature": temperature, "max_tokens": max_tokens}
+            if "gpt-oss" in model:
+                # Reasoning models spend tokens thinking first; keep it short and leave room for the answer.
+                body.update(reasoning_effort="low", max_tokens=max_tokens + 1024)
+            resp = post_with_retry(f"{self.base_url}/chat/completions", headers, body, self.provider)
+            if resp.status_code in (400, 404) and _MODEL_GONE.search(resp.text or "") and "model" in (resp.text or "").lower():
+                # The provider retired or does not know this model: remember that and try the next one.
+                with _DEAD_LOCK:
+                    _DEAD[(self.base_url, model)] = f"{resp.status_code} {_error_code(resp)}".strip()
+                log.warning("%s rejected model %s (%s); trying a fallback", self.provider, model, resp.text[:200])
+                continue
+            break
+        else:
+            raise AdapterError(f"{self.provider} 404 model_not_found: every configured model was rejected")
         if resp.status_code != 200:
-            raise AdapterError(f"{self.provider} {resp.status_code}: {resp.text[:300]}")
+            raise AdapterError(f"{self.provider} {resp.status_code} {_error_code(resp)}: {resp.text[:300]}")
+        self.last_model = model
         try:
             text = resp.json()["choices"][0]["message"].get("content") or ""
         except (ValueError, KeyError, IndexError, TypeError) as exc:
@@ -66,5 +110,8 @@ class GroqAdapter(OpenAICompatAdapter):
     api_key_env = "GROQ_API_KEY"
     requires_key = True
 
+    # Used automatically if a configured model is retired (Groq retires models often).
+    default_fallbacks = ["openai/gpt-oss-20b", "openai/gpt-oss-120b"]
+
     def __init__(self, model: str = None, **options: Any):
-        super().__init__(model or "llama-3.3-70b-versatile", **options)
+        super().__init__(model or "openai/gpt-oss-20b", **options)

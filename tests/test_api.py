@@ -149,3 +149,61 @@ class TestProductionGuards(unittest.TestCase):
     def test_debate_analysis_prompt(self):
         r = self.client.post("/api/analyze", json={"case_id": "motion-phones", "transcript": []})
         self.assertIn("error", r.json())
+
+
+class TestModelFallback(unittest.TestCase):
+    """A retired model is skipped automatically and the next model answers."""
+
+    def test_retired_model_falls_back(self):
+        from unittest import mock
+        from models import openai_adapter
+        from models.openai_adapter import GroqAdapter
+
+        calls = []
+
+        class Resp:
+            def __init__(self, status, payload):
+                self.status_code, self._p = status, payload
+                self.text = json.dumps(payload)
+                self.headers = {}
+
+            def json(self):
+                return self._p
+
+        def fake_post(url, headers, json=None, timeout=None):
+            calls.append(json["model"])
+            if json["model"] == "llama-old":
+                return Resp(400, {"error": {"message": "The model `llama-old` has been decommissioned", "code": "model_decommissioned"}})
+            return Resp(200, {"choices": [{"message": {"content": "Hello."}}]})
+
+        openai_adapter._DEAD.clear()
+        a = GroqAdapter("llama-old", api_key="x", fallbacks=["openai/gpt-oss-20b"])
+        with mock.patch("requests.post", fake_post):
+            self.assertEqual(a.chat("", [{"role": "user", "content": "hi"}]), "Hello.")
+            self.assertEqual(a.last_model, "openai/gpt-oss-20b")
+            self.assertEqual(a.chat("", [{"role": "user", "content": "hi"}]), "Hello.")
+        self.assertEqual(calls, ["llama-old", "openai/gpt-oss-20b", "openai/gpt-oss-20b"])  # retired model not retried
+        openai_adapter._DEAD.clear()
+
+    def test_other_errors_do_not_fall_back(self):
+        from unittest import mock
+        from models import openai_adapter
+        from models.base_adapter import AdapterError
+        from models.openai_adapter import GroqAdapter
+
+        class Resp:
+            status_code, text, headers = 401, '{"error": {"message": "Invalid API Key", "code": "invalid_api_key"}}', {}
+
+            def json(self):
+                return json.loads(self.text)
+
+        openai_adapter._DEAD.clear()
+        with mock.patch("requests.post", lambda *a, **k: Resp()):
+            with self.assertRaises(AdapterError):
+                GroqAdapter("m", api_key="x").chat("", [{"role": "user", "content": "hi"}])
+        self.assertEqual(openai_adapter._DEAD, {})
+
+    def test_health_model_check(self):
+        r = TestClient(app).get("/api/health?models=1")
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(r.json()["models"])
