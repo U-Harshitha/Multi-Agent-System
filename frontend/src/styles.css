@@ -2,34 +2,35 @@
 /* Layout: courtroom scene as the stage (left), court reporter's transcript as the record (right).
    Mood: a Manhattan corner office. Charcoal and glass, crisp white shirts, a glint of bourbon. */
 :root {
-  --paper: #f1f1ef;
-  --panel: #fbfbfa;
-  --ink: #15171b;
-  --muted: #5d6169;
-  --rule: #d6d7da;
-  --brass: #9a6b22;
-  --bourbon: #c08a3e;
-  --seal: #15171b;
-  --plaintiff: #23477a;
-  --defense: #8a2433;
-  --focus: #c08a3e;
+  /* Harshitha's brand: cream, dusty rose, honey, navy, burgundy; Cormorant Garamond + Inter */
+  --paper: #f6eee4;
+  --panel: #fffbf6;
+  --ink: #1e2a47;
+  --muted: #5b6275;
+  --rule: #e2d5c4;
+  --brass: #9a6a1c;
+  --bourbon: #d9a23b;
+  --seal: #1e2a47;
+  --plaintiff: #2f4a80;
+  --defense: #7b2d3b;
+  --focus: #d9a23b;
   --bubble: #ffffff;
-  --bubble-ink: #15171b;
-  --font-display: 'Archivo', 'Helvetica Neue', Arial, sans-serif;
-  --font-ui: 'Public Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --bubble-ink: #1e2a47;
+  --font-display: 'Cormorant Garamond', Georgia, serif;
+  --font-ui: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-record: 'Courier Prime', 'Courier New', ui-monospace, monospace;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --paper: #0f1114; --panel: #171a1e; --ink: #e9eaec; --muted: #9a9fa8; --rule: #2a2e34;
-    --brass: #d9a556; --bourbon: #d9a556; --seal: #0b0c0e; --plaintiff: #8fb2e6; --defense: #ec8e9c; --focus: #d9a556;
-    --bubble: #ffffff; --bubble-ink: #15171b; color-scheme: dark;
+    --paper: #141c31; --panel: #1a2340; --ink: #f6eee4; --muted: #bdb6bd; --rule: #2c3858;
+    --brass: #d9a23b; --bourbon: #d9a23b; --seal: #0c1222; --plaintiff: #9db2dd; --defense: #d9a3a3; --focus: #d9a23b;
+    --bubble: #ffffff; --bubble-ink: #1e2a47; color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --paper: #0f1114; --panel: #171a1e; --ink: #e9eaec; --muted: #9a9fa8; --rule: #2a2e34;
-  --brass: #d9a556; --bourbon: #d9a556; --seal: #0b0c0e; --plaintiff: #8fb2e6; --defense: #ec8e9c; --focus: #d9a556;
-  --bubble: #ffffff; --bubble-ink: #15171b; color-scheme: dark;
+  --paper: #141c31; --panel: #1a2340; --ink: #f6eee4; --muted: #bdb6bd; --rule: #2c3858;
+  --brass: #d9a23b; --bourbon: #d9a23b; --seal: #0c1222; --plaintiff: #9db2dd; --defense: #d9a3a3; --focus: #d9a23b;
+  --bubble: #ffffff; --bubble-ink: #1e2a47; color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
@@ -59,9 +60,9 @@ select, input, textarea { background: var(--panel); border: 1px solid var(--rule
 textarea { width: 100%; resize: vertical; }
 button { cursor: pointer; border-radius: 3px; border: 1px solid var(--rule); background: var(--panel); padding: 8px 14px; }
 button:disabled { opacity: .5; cursor: not-allowed; }
-button.primary { background: var(--seal); color: #fff; border-color: var(--seal); font-weight: 600; letter-spacing: .02em; box-shadow: inset 0 -2px 0 var(--bourbon); }
+button.primary { background: var(--defense); color: var(--paper); border-color: var(--defense); font-weight: 600; letter-spacing: .02em; box-shadow: inset 0 -2px 0 var(--bourbon); }
 button.primary:hover:not(:disabled) { filter: brightness(1.15); }
-button.danger { background: #a3263a; color: #fff; border-color: transparent; font-weight: 600; }
+button.danger { background: #7b2d3b; color: #fff; border-color: transparent; font-weight: 600; }
 button.link { border: none; background: none; padding: 4px 0; color: var(--brass); text-decoration: underline; text-underline-offset: 3px; font-size: .85rem; }
 .seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; }
 .seg button { border: none; border-radius: 0; padding: 8px 10px; font-size: .85rem; background: var(--panel); }
@@ -202,7 +203,7 @@ summary { cursor: pointer; font-weight: 600; font-size: .9rem; }
 .top .brand p { color: #b9bcc3; }
 .top .ctl span { color: #b9bcc3; }
 .top select { background: #22252b; color: #fff; border-color: #3a3e46; }
-.top button.primary { background: var(--bourbon); color: #15171b; border-color: var(--bourbon); box-shadow: none; }
+.top button.primary { background: var(--bourbon); color: #1e2a47; border-color: var(--bourbon); box-shadow: none; }
 .top button.primary:hover:not(:disabled) { filter: brightness(1.08); }
 .brand p a { color: var(--bourbon); }
 .app { padding-top: 0; }
@@ -216,7 +217,7 @@ summary { cursor: pointer; font-weight: 600; font-size: .9rem; }
 /* objection / ruling stamp */
 .stamp { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%) rotate(-6deg); pointer-events: none;
   font: 900 clamp(1.6rem, 6vw, 3.6rem)/1 var(--font-display); text-transform: uppercase; letter-spacing: .06em;
-  color: #fff; padding: .18em .5em; border: 4px solid currentColor; background: #15171bcc; animation: stamp .45s cubic-bezier(.2,1.6,.4,1); }
+  color: #fff; padding: .18em .5em; border: 4px solid currentColor; background: #1e2a47cc; animation: stamp .45s cubic-bezier(.2,1.6,.4,1); }
 .stamp.objection { color: #f0b75e; }
 .stamp.sustained { color: #ff8e8e; animation: stamp .45s cubic-bezier(.2,1.6,.4,1), fade 1s 2.2s forwards; }
 .stamp.overruled { color: #9fd0a8; animation: stamp .45s cubic-bezier(.2,1.6,.4,1), fade 1s 2.2s forwards; }
@@ -276,7 +277,7 @@ label.check { display: inline-flex; gap: 6px; align-items: center; font-size: .8
 /* mode switch (courtroom / debate) in the header band */
 .top .mode-seg { border-color: #3a3e46; }
 .top .mode-seg button { background: #22252b; color: #d7d9de; padding: 8px 14px; font-weight: 600; letter-spacing: .04em; }
-.top .mode-seg button.on { background: var(--bourbon); color: #15171b; }
+.top .mode-seg button.on { background: var(--bourbon); color: #1e2a47; }
 .top .mode-seg button:disabled { opacity: .7; }
 
 /* debate stage */
