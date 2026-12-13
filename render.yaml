@@ -42,16 +42,17 @@ services:
         value: "2000"
       - key: COURT_MODEL_TIMEOUT
         value: "40"
-      # Every role runs on Groq by default; the tier decides the model:
+      # Every role runs on Groq by default; the tier decides the model. If Groq retires or
+      # rate-limits a model, the server moves to the next one automatically (backend/settings.py).
       # judge = complex, counsel and jury = default, witnesses and clerk = quick.
       - key: COURT_PROVIDER
         value: groq
       - key: COURT_MODEL_COMPLEX
         value: openai/gpt-oss-120b
       - key: COURT_MODEL_DEFAULT
-        value: llama-3.3-70b-versatile
+        value: qwen/qwen3.8-27b
       - key: COURT_MODEL_QUICK
-        value: llama-3.1-8b-instant
+        value: openai/gpt-oss-20b
       # Free key: console.groq.com → API Keys.
       - key: GROQ_API_KEY
         sync: false

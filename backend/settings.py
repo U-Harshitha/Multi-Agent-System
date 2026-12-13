@@ -11,6 +11,8 @@ COURT_RATE_PER_MIN / COURT_RATE_PER_DAY
                   live model calls allowed per visitor (defaults 45 / 1200 when public, off otherwise)
 COURT_DAILY_CAP   live model calls allowed per day across all visitors (default 12000 when public)
 COURT_CORS_ORIGINS comma-separated origins allowed to call the API from another site (default *)
+COURT_MODEL_FALLBACKS_<TIER> comma-separated models to try, in order, if a role's model is
+                  retired, rate limited or declines (defaults per provider below)
 COURT_MODEL_TIMEOUT seconds to wait for one model reply (default 40)
 """
 import copy
@@ -41,9 +43,19 @@ DAILY_CAP = _int("COURT_DAILY_CAP", 12000 if PUBLIC else 0)
 CORS_ORIGINS = [o.strip() for o in os.getenv("COURT_CORS_ORIGINS", "*").split(",") if o.strip()]
 
 TIER_DEFAULTS = {
-    "groq": {"complex": "openai/gpt-oss-120b", "default": "llama-3.3-70b-versatile", "quick": "llama-3.1-8b-instant"},
+    "groq": {"complex": "openai/gpt-oss-120b", "default": "qwen/qwen3.8-27b", "quick": "openai/gpt-oss-20b"},
     "anthropic": {"complex": "claude-opus-5-5", "default": "claude-sonnet-5-5", "quick": "claude-haiku-5-5"},
     "openai": {"complex": "gpt-4o", "default": "gpt-4o-mini", "quick": "gpt-4o-mini"},
+}
+
+# Tried in order when a role's model is retired, rate limited or declines (Groq's catalogue
+# as of Dec 2026). Each model has its own rate limit, so this also spreads the load.
+TIER_FALLBACKS = {
+    "groq": {
+        "complex": ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"],
+        "default": ["qwen/qwen3.8-27b", "openai/gpt-oss-20b", "openai/gpt-oss-120b"],
+        "quick": ["openai/gpt-oss-20b", "qwen/qwen3.8-27b", "openai/gpt-oss-120b"],
+    },
 }
 
 
@@ -57,5 +69,9 @@ def server_config() -> Dict[str, Any]:
         tier = role["model"].get("tier", "default")
         model = os.getenv(f"COURT_MODEL_{tier.upper()}") or TIER_DEFAULTS.get(provider, {}).get(tier)
         role["model"] = {"provider": provider, "model": model, "tier": tier}
+        env = [m.strip() for m in os.getenv(f"COURT_MODEL_FALLBACKS_{tier.upper()}", "").split(",") if m.strip()]
+        fallbacks = env or TIER_FALLBACKS.get(provider, {}).get(tier)
+        if fallbacks:
+            role["model"]["fallbacks"] = [m for m in fallbacks if m != model]
     config["public"] = PUBLIC
     return config

@@ -93,7 +93,7 @@ class OpenAICompatAdapter(LLMAdapter):
                 text = resp.json()["choices"][0]["message"].get("content") or ""
             except (ValueError, KeyError, IndexError, TypeError) as exc:
                 raise AdapterError(f"{self.provider} returned an unexpected response") from exc
-            text = re.sub(r"<think>.*?</think>", "", text, flags=re.S).strip()
+            text = re.sub(r"<think>.*?(</think>|$)", "", text, flags=re.S).strip()
             if not text or (len(text) < 160 and _REFUSAL.search(text)):
                 # An empty reply or a misfired refusal (it happens on role-play): let another model try.
                 log.warning("%s model %s gave no usable reply: %r", self.provider, model, text[:80])
