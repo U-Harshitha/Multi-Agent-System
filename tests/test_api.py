@@ -71,7 +71,8 @@ class TestTurnEndpoint(unittest.TestCase):
         try:
             roles = server_config()["roles"]
             self.assertEqual(roles["judge"]["model"]["provider"], "groq")
-            self.assertEqual(roles["plaintiff_witness"]["model"]["model"], "llama-3.1-8b-instant")
+            self.assertEqual(roles["plaintiff_witness"]["model"]["model"], "openai/gpt-oss-20b")
+            self.assertEqual(roles["plaintiff_counsel"]["model"]["fallbacks"], ["openai/gpt-oss-20b", "openai/gpt-oss-120b"])
         finally:
             del os.environ["COURT_PROVIDER"]
 
