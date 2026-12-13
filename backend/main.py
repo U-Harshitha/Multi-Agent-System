@@ -222,7 +222,10 @@ def one_turn(req: TurnRequest, request: Request):
         speaker = step["speaker"]
     if orch.roles[speaker].get("model", {}).get("provider") != "mock":
         _limit(request)
-    transcript = normalize_transcript(req.transcript, 60)
+    # Each turn gets only the context it needs: free-tier providers limit tokens per minute,
+    # and resending the whole record on every question is what exhausts them.
+    window = {"objection_check": 4, "ruling": 6, "rephrase": 8, "question": 14, "answer": 10}.get(req.micro or "", 60)
+    transcript = normalize_transcript(req.transcript, window)
     started = time.time()
     if step.get("type") == "exam":
         exam = req.exam if isinstance(req.exam, dict) else {}
